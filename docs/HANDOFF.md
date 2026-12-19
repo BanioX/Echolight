@@ -18,8 +18,8 @@ Für weitere Kapitel gilt der Rhythmus **beobachten, gefahrlos üben, kombiniere
 
 | Bereich | Einstieg | Beim Ändern beachten |
 |---|---|---|
-| Welt | `src/lowWorld.ts` | IDs 12–19, Türen mit Bodenhöhe, Gegenrichtung und Fähigkeit, Texte in DE und EN |
-| Spielfluss | `src/low.ts`, `src/game.ts` | 120 Hz, feste Seeds, Wiederkehr, einmalige Funde und Wiedereinstieg nach Tod |
+| Welt | `src/lowWorld.ts` | IDs 12–23, Türen mit Bodenhöhe, Gegenrichtung, Signalglocken und Fähigkeit, Texte in DE und EN |
+| Spielfluss | `src/low.ts`, `src/lowMechanics.ts`, `src/game.ts` | 120 Hz, feste Seeds, Wiederkehr, einmalige Funde, Aufwinde, Glocken und Wiedereinstieg nach Tod |
 | Kampf | `src/lowArms.ts`, `src/lowEnemies.ts`, `src/art/` | Warnung und Treffer müssen denselben Ursprung und dieselbe Flugbahn haben |
 | Bedienung | `src/main.ts`, `src/input.ts`, `src/controls.css` | Tutorial, aktive Finger, Tastatur, Gamepad, Sprachwechsel in Pause |
 | Messung | `src/diagnostics.ts` | FPS und Konsole sind optional. Nur lokale, lesende Diagnose ohne Codeausführung |
@@ -27,7 +27,7 @@ Für weitere Kapitel gilt der Rhythmus **beobachten, gefahrlos üben, kombiniere
 
 Die Geschichte nutzt `lowActive`. Kampagne und Kammern nutzen `active`, `surface` und `detour`. Black Tide nutzt `tideActive`. Ein neues Spiel darf nur den gewählten Platz nach Bestätigung ersetzen. Der Browser trennt Daten nach Ursprung und Profil. Ein Wechsel zwischen der privaten PWA und dem Cloudflare-Worker übernimmt deshalb keine lokalen Spielstände.
 
-Low Signal schaltet das Magnetlasso (ID 7) am Turmfuß (Raum 13) und die Elektropeitsche (ID 8) im Pumpenraum (Raum 14) frei. `visited` liefert die Freischaltungen auch für bestehende Spielstände. Der Waffenwechsel durchläuft Puls, Wirbel, Sucher, Magnetlasso und Elektropeitsche und überspringt gesperrte Waffen. Der Schild über dem ersten Turmsteg und der Kristall über der Lücke im oberen Gang dienen zum Üben mit dem Lasso. Der Luftkern erfordert direkten Kontakt.
+Low Signal schaltet das Magnetlasso (ID 7) am Turmfuß (Raum 13), die Elektropeitsche (ID 8) im Pumpenraum (Raum 14) und den Schallbogen (ID 9) in der Turbinenkammer (Raum 21) frei. `visited` liefert die Freischaltungen auch für bestehende Spielstände. Der Waffenwechsel durchläuft Puls, Wirbel, Sucher, Magnetlasso, Elektropeitsche und Schallbogen und überspringt gesperrte Waffen. Der Schild über dem ersten Turmsteg und der Kristall über der Lücke im oberen Gang dienen zum Üben mit dem Lasso. Der Luftkern erfordert direkten Kontakt. Der optionale Tiefenflügel (Räume 20–23: Flutgang, Turbinenkammer, Schleusenlift, Resonanzkern) ergänzt Signalglocken (`relays`), taktvolle Aufwinde (`vents`), einen einmaligen Resonanzkern (`vital`, +1 max. Herz), eine Rückroute in den Pumpenraum sowie die neuen Gegner `buoy`, `angler` und den Boss `herald`. Die `package-lock.json` wurde außerdem wieder auf `wrangler@4.160.0` aus `package.json` abgestimmt, damit `npm ci` in der CI wieder durchläuft.
 
 ## Harness für die laufende Weiterentwicklung
 

@@ -90,7 +90,16 @@ describe('Low Signal', () => {
     expect(g.enemies).toEqual([])
     expect(offers(g.run)).toEqual([])
     expect(isTide(g.run)).toBe(false)
-    expect(lowAbilities(g.run)).toEqual({ pulse: false, air: false, dash: false, whorl: false, seeker: false, lasso: false, whip: false })
+    expect(lowAbilities(g.run)).toEqual({
+      pulse: false,
+      air: false,
+      dash: false,
+      whorl: false,
+      seeker: false,
+      lasso: false,
+      whip: false,
+      arc: false,
+    })
 
     step(g, { jump: true, held: true, fire: true, dash: true, swap: true })
     for (let i = 0; i < 36; i++) step(g, { held: true, fire: true })

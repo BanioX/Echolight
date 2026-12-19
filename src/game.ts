@@ -10,6 +10,7 @@ import { allowedLowWeapons, doorAt, isLow, lowAbilities, lowDoorOpen, lowRoom } 
 import { doors, lowTerrain } from './lowWorld'
 import { canCollect, inWhipSweep, lasso, lassoTarget, steerSeeker, whip, type Pickup, type ToolEffect } from './lowArms'
 import { lowEnemyPosition, lowEnemyProfile, lowSalvo } from './lowEnemies'
+import { arc, inVent, relayRadius, ringRelay, ventActive } from './lowMechanics'
 
 export const dt = 1 / 120
 export type Input = {
@@ -102,11 +103,11 @@ export function begin(run: Run, vault = false) {
       : vault
         ? chamber(Math.floor(run.stage / 3))
         : terrain(run.stage, run.seed)
-  const boss = low ? run.stage === 19 : run.stage % 3 === 2,
+  const boss = low ? run.stage === 19 || run.stage === 23 : run.stage % 3 === 2,
     zone = Math.min(2, Math.floor(run.stage / 3))
   const enemies = map.enemies.flatMap((e, id) => {
     if (saved?.defeated.includes(id)) return []
-    const actor = enemy(e.kind, e.x, e.y, !!e.elite, e.kind === 'clapper', run)
+    const actor = enemy(e.kind, e.x, e.y, !!e.elite, e.kind === 'clapper' || e.kind === 'herald', run)
     if (low) actor.id = id
     return [actor]
   })
@@ -224,7 +225,20 @@ function damage(g: World, e: Enemy, n: number) {
     }
   }
   if (e.boss) {
-    if (r.low) r.low.complete = true
+    if (r.low) {
+      if (r.stage === 23) {
+        if (!r.low.echoClear) {
+          r.low.echoClear = true
+          r.max++
+          r.hp = r.max
+          g.shield = true
+          r.score += 2400
+          emit(g, 'upgrade', g.player.x, g.player.y - 20)
+        }
+      } else {
+        r.low.complete = true
+      }
+    }
     g.end = 'clear'
     g.shots = []
   }
@@ -275,7 +289,8 @@ function shoot(g: World) {
     if (gun === 3) s.life = g.boss ? 0.75 : 0.43
     if (gun === 5) s.life = g.boss ? 1.25 : 0.76
     if (gun === 6) s.life = 1.55
-    if (gun === 2 || gun === 3) s.struck = []
+    if (gun === 9) s.life = g.boss ? 1.15 : arc.life
+    if (gun === 2 || gun === 3 || gun === 9) s.struck = []
   }
   if (has(g, 0)) shot(g, p.x - 9 * Math.cos(a), p.y - 12 - 9 * Math.sin(a), a, 388, false, true)
   emit(g, arm.sound, p.x + 10 * Math.cos(a), p.y - 12 + 10 * Math.sin(a), Math.cos(a), Math.sin(a))
@@ -314,6 +329,11 @@ function useWhip(g: World) {
   p.cool = whip.cool
   p.fired = 0.12
   emit(g, whip.sound, origin.x, origin.y)
+  if (g.run.low && g.map.relays) {
+    g.map.relays.forEach((relay, id) => {
+      if (inWhipSweep(origin, p.face, relay, 10)) ringRelay(g, id)
+    })
+  }
   g.shots = g.shots.filter((s) => {
     if (!s.hostile || !inWhipSweep(origin, p.face, s)) return true
     emit(g, 'spark', origin.x, origin.y, s.x, s.y)
@@ -500,6 +520,21 @@ function movement(g: World, k: Input) {
     }
   }
   p.y = Math.max(38, p.y + p.vy * dt)
+  if (low && !p.diving && p.dash <= 0 && g.map.vents) {
+    for (const v of g.map.vents) {
+      if (ventActive(v, g.time) && inVent(v, p.x, p.y - 10)) {
+        p.vy = approach(p.vy, -190, 1550 * dt)
+        p.ground = -1
+        p.coyote = 0
+        break
+      }
+    }
+  }
+  if (dashing && low && g.map.relays) {
+    g.map.relays.forEach((relay, id) => {
+      if (dist(relay.x - p.x, relay.y - (p.y - 12)) < relayRadius + 14) ringRelay(g, id)
+    })
+  }
   if (dashing && low && !g.run.low!.seal) {
     const seal = doors(g.run.stage).find((door) => door.dashSeal)
     if (seal && Math.abs(seal.x - p.x) <= 20 && Math.abs(seal.y - p.y) <= 16) {
@@ -603,6 +638,14 @@ function collect(g: World) {
           p.air = 1
           emit(g, 'upgrade', o.x, o.y)
           emit(g, 'echo', o.x, o.y, 32)
+        }
+        if (o.kind === 'vital' && r.low) {
+          r.max++
+          r.hp = r.max
+          g.shield = true
+          r.score += 500
+          emit(g, 'upgrade', o.x, o.y)
+          emit(g, 'echo', p.x, p.y - 12, 36)
         }
         if (o.kind === 'battery') {
           emit(g, 'bell', o.x, o.y)
@@ -757,7 +800,7 @@ function enemies(g: World) {
       e.cool -= dt
       const tele = profile?.telegraph ?? (e.kind === 'sniper' || e.kind === 'siren' ? 0.78 : tide || e.boss ? 0.56 : 0.4)
       if (e.cool <= tele && e.charge === 0) {
-        if (e.kind === 'siren' || e.kind === 'clapper') emit(g, 'siren', e.x, e.y)
+        if (e.kind === 'siren' || e.kind === 'clapper' || e.kind === 'herald') emit(g, 'siren', e.x, e.y)
         e.tx = p.x
         e.ty = p.y - 11
       }
@@ -880,6 +923,15 @@ function projectiles(g: World) {
         }
       }
     } else {
+      if (g.run.low && g.map.relays) {
+        let hitRelay = false
+        g.map.relays.forEach((relay, id) => {
+          if (dist(relay.x - s.x, relay.y - s.y) < relayRadius + (s.gun === 9 ? 8 : 2)) {
+            if (ringRelay(g, id) && !s.struck) hitRelay = true
+          }
+        })
+        if (hitRelay) continue
+      }
       const e = g.enemies.find(
         (e) =>
           e.hp > 0 && !s.struck?.includes(e.ox) && dist(e.x - s.x, e.y - s.y) < (e.boss ? 29 : e.elite ? 17 : 13),

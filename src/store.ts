@@ -36,7 +36,7 @@ function fresh() {
   }
 }
 export type Save = ReturnType<typeof fresh>
-const isRoom = (value: number) => Number.isInteger(value) && value >= 12 && value <= 19
+const isRoom = (value: number) => Number.isInteger(value) && value >= 12 && value <= 23
 const isIndexList = (value: unknown) =>
   Array.isArray(value) && value.every((index) => Number.isSafeInteger(index) && index >= 0)
 
@@ -50,13 +50,14 @@ function readLow(value: unknown): World | null {
     !r.visited.includes(r.stage) || new Set(r.visited).size !== r.visited.length ||
     (p.entry !== null && (!isRoom(p.entry) || !r.visited.includes(p.entry))) ||
     typeof p.air !== 'boolean' || typeof p.shield !== 'boolean' || typeof p.seal !== 'boolean' ||
-    typeof p.complete !== 'boolean' || (g.end === 'clear' && !p.complete) ||
+    typeof p.complete !== 'boolean' || (p.echoClear !== undefined && typeof p.echoClear !== 'boolean') ||
+    (g.end === 'clear' && ((r.stage === 19 && !p.complete) || (r.stage === 23 && !p.echoClear))) ||
     !p.rooms || typeof p.rooms !== 'object' || Array.isArray(p.rooms) ||
     !Number.isSafeInteger(r.seed) || !Number.isFinite(r.hp) ||
     !Number.isSafeInteger(r.max) || r.max < 1 || r.hp > r.max ||
     !Number.isFinite(r.elapsed) || r.elapsed < 0 ||
     !allowedLowWeapons(r).includes(r.weapon) || !Array.isArray(r.mods) ||
-    !((g.end === '' && r.hp > 0) || g.end === 'dead' || (g.end === 'clear' && r.stage === 19)) ||
+    !((g.end === '' && r.hp > 0) || g.end === 'dead' || (g.end === 'clear' && (r.stage === 19 || r.stage === 23))) ||
     g.vault || !g.map || !Number.isFinite(g.map.width) ||
     !Array.isArray(g.map.platforms) || !g.map.platforms.length ||
     !Array.isArray(g.map.pickups) || !Array.isArray(g.map.spikes) || !Array.isArray(g.map.signs) ||
@@ -66,7 +67,8 @@ function readLow(value: unknown): World | null {
   if (!Object.entries(p.rooms).every(([id, room]) =>
     isRoom(Number(id)) && r.visited.includes(Number(id)) && room &&
     isIndexList(room.defeated) && isIndexList(room.collected) &&
-    (room.shieldSpent === undefined || typeof room.shieldSpent === 'boolean'),
+    (room.shieldSpent === undefined || typeof room.shieldSpent === 'boolean') &&
+    (room.relays === undefined || isIndexList(room.relays)),
   )) return null
   return g
 }
@@ -101,7 +103,7 @@ export function read() {
       if (typeof s[k] === 'boolean') value[k] = s[k]
     value.rank = s.rank
     if (s.language === 'en') value.language = 'en'
-    if (Number.isSafeInteger(s.lowTutorials)) value.lowTutorials = s.lowTutorials & 255
+    if (Number.isSafeInteger(s.lowTutorials)) value.lowTutorials = s.lowTutorials & 4095
     value.echoes = Number(s.echoes) & 7
     value.rescued = !!s.rescued
     value.lowActive = readLow(s.lowActive)

@@ -24,6 +24,10 @@ const lowThemes: Theme[] = [
   { white: '#f5eaff', glow: '#c9b4f9', edge: '#9b7cdc', dim: '#604c9a', plate: '#443462' },
   { white: '#ffeecc', glow: '#ffc390', edge: '#c27c6b', dim: '#814857', plate: '#674255' },
   { white: '#dffdf5', glow: '#97dfd1', edge: '#4b9c9e', dim: '#2e6175', plate: '#35465c' },
+  { white: '#dbfff8', glow: '#82d8d0', edge: '#458a99', dim: '#275269', plate: '#2a4156' },
+  { white: '#fff0d6', glow: '#efb981', edge: '#9f6b64', dim: '#5b3f57', plate: '#443652' },
+  { white: '#e4f6ff', glow: '#9ccbe9', edge: '#5680a6', dim: '#365173', plate: '#33405b' },
+  { white: '#e8fffb', glow: '#98f0e4', edge: '#4ba3ad', dim: '#2d5c78', plate: '#31445f' },
 ]
 
 class Pen {
@@ -373,12 +377,25 @@ const air = [
   '.....#c#.....',
   '......#......',
 ]
+const vital = [
+  '.##..#..##.',
+  '#y#.#w#.#y#',
+  '#yc#####cy#',
+  '#wctttttcw#',
+  '#cttwpwttc#',
+  '.#twwpwwt#.',
+  '..#ttptt#..',
+  '...#tpt#...',
+  '....#y#....',
+  '.....#.....',
+]
 const sprites: Record<Exclude<Pickup, 'coin'>, [string[], string]> = {
   gem: [gem, '#1ef7f2'],
   heart: [heart, '#ff336a'],
   battery: [battery, '#ff9922'],
   shell: [shell, '#3cb6ff'],
   air: [air, '#73e7cd'],
+  vital: [vital, '#49ffe1'],
 }
 const palette: Record<string, string> = {
   '#': ink,
