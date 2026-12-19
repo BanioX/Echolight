@@ -227,9 +227,9 @@ describe('Low Signal', () => {
     expect(g.run.low?.complete).toBe(true)
     expect(g.run.visited).toEqual([12, 13, 14, 15, 16, 19])
 
-    const coins = g.run.coins
+    expect(g.run.coins).toBe(0)
     g = exploreLow(JSON.parse(JSON.stringify(g)))
-    expect(g).toMatchObject({ end: '', run: { stage: 16, coins, low: { complete: true } } })
+    expect(g).toMatchObject({ end: '', run: { stage: 16, coins: 0, low: { complete: true } } })
     expect(lowAbilities(g.run).air).toBe(true)
     expect(lowAbilities(g.run).whorl).toBe(true)
     const galleryDoors = doors(16)
@@ -272,13 +272,17 @@ describe('Low Signal', () => {
     g = exit(g, 17)
     expect(g.run.weapon).toBe(6)
     expect(g.shield).toBe(true)
-    const gems = g.run.coins
+    const score = g.run.score
     walk(g, 356, 156, { jump: true })
-    expect(g.run.coins).toBe(gems + 5)
+    expect(g.run.coins).toBe(0)
+    expect(g.run.score).toBe(score + 100)
+    expect(g.fury).toBeGreaterThan(0)
     walk(g, 9, 222)
     g = exit(g, 12)
     g = exit(g, 17)
     walk(g, 356, 156, { jump: true })
-    expect(g.run.coins).toBe(gems + 5)
+    expect(g.run.coins).toBe(0)
+    expect(g.run.score).toBe(score + 100)
+    expect(g.fury).toBeLessThanOrEqual(0)
   })
 })

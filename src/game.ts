@@ -203,7 +203,7 @@ function damage(g: World, e: Enemy, n: number) {
   const r = g.run
   if (e.id !== undefined && r.low) lowRoom(r).defeated.push(e.id)
   r.kills++
-  r.coins += e.boss ? 20 : e.elite ? 7 : 2
+  if (!r.low) r.coins += e.boss ? 20 : e.elite ? 7 : 2
   r.score += (e.boss ? 1600 : e.elite ? 400 : 100) * (1 + Math.min(4, g.chain))
   emit(g, 'kill', e.x, e.y, e.boss ? 3 : e.elite ? 2 : 1)
   g.freeze = Math.max(g.freeze, e.boss ? 0.13 : e.elite ? 0.07 : 0.027)
@@ -566,13 +566,13 @@ function collect(g: World) {
           g.shots = g.shots.filter((s) => !s.hostile)
         }
         if (o.kind === 'gem') {
-          r.coins += 5
+          if (!r.low) r.coins += 5
           r.score += 100
           g.fury = 5
           emit(g, 'pickup', o.x, o.y)
         }
         if (o.kind === 'coin') {
-          r.coins++
+          if (!r.low) r.coins++
           r.score += 10
           emit(g, 'gold', o.x, o.y)
         }
