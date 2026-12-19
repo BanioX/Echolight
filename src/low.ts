@@ -5,7 +5,7 @@ import { relaysOpen } from './lowMechanics'
 
 type Door = ReturnType<typeof doors>[number]
 
-export const isLow = (run: Run) => !!run.low && run.stage >= 12 && run.stage <= 23
+export const isLow = (run: Run) => !!run.low && run.stage >= 12 && run.stage <= 39
 
 export function lowAbilities(run: Run) {
   const visited = run.visited ?? []
@@ -18,11 +18,13 @@ export function lowAbilities(run: Run) {
     lasso: visited.includes(13),
     whip: visited.includes(14),
     arc: visited.includes(21),
+    volt: visited.includes(26),
+    nova: visited.includes(32),
   }
 }
 
 export function allowedLowWeapons(run: Run) {
-  const { whorl, seeker, lasso, whip, arc } = lowAbilities(run)
+  const { whorl, seeker, lasso, whip, arc, volt, nova } = lowAbilities(run)
   return [
     0,
     ...(whorl ? [5] : []),
@@ -30,6 +32,8 @@ export function allowedLowWeapons(run: Run) {
     ...(lasso ? [7] : []),
     ...(whip ? [8] : []),
     ...(arc ? [9] : []),
+    ...(volt ? [10] : []),
+    ...(nova ? [11] : []),
   ]
 }
 
@@ -45,6 +49,9 @@ export function lowDoorOpen(g: World, door: Door) {
     (!door.relays || relaysOpen(g, door.relays)) &&
     (door.to !== 19 || !g.run.low?.complete) &&
     (door.to !== 23 || !g.run.low?.echoClear) &&
+    (door.to !== 27 || !g.run.low?.dredgerClear) &&
+    (door.to !== 35 || !g.run.low?.leviathanClear) &&
+    (door.to !== 39 || !g.run.low?.abyssClear) &&
     (!door.guardian || gateOpen(g))
   )
 }
@@ -98,11 +105,13 @@ export function travelLow(g: World): World {
     if (door.to === 16) run.weapon = 5
     if (door.to === 17) run.weapon = 6
     if (door.to === 21) run.weapon = 9
+    if (door.to === 26) run.weapon = 10
+    if (door.to === 32) run.weapon = 11
   }
 
   const entered = enterLow(run)
-  if (first && [13, 14, 15, 16, 17, 21].includes(door.to)) {
-    const dx = door.to === 13 ? 7 : door.to === 14 ? 8 : door.to === 21 ? 9 : 0
+  if (first && [13, 14, 15, 16, 17, 21, 26, 32].includes(door.to)) {
+    const dx = door.to === 13 ? 7 : door.to === 14 ? 8 : door.to === 21 ? 9 : door.to === 26 ? 10 : door.to === 32 ? 11 : 0
     entered.events.push({ sound: 'upgrade', x: entered.player.x, y: entered.player.y - 14, dx, dy: 0 })
   }
   return entered
@@ -113,7 +122,7 @@ export function retryLow(g: World): World {
   g.run.hp = g.run.max
   const room = lowRoom(g.run)
   room.shieldSpent = false
-  if (g.run.stage === 23) {
+  if ([23, 27, 35, 39].includes(g.run.stage)) {
     room.relays = []
     room.coils = []
   }
@@ -132,6 +141,24 @@ export function exploreLow(g: World): World {
   if (run.stage === 23 && run.low?.echoClear) {
     run.stage = 22
     run.low.entry = 21
+    run.hp = run.max
+    return enterLow(run)
+  }
+  if (run.stage === 27 && run.low?.dredgerClear) {
+    run.stage = 26
+    run.low.entry = 25
+    run.hp = run.max
+    return enterLow(run)
+  }
+  if (run.stage === 35 && run.low?.leviathanClear) {
+    run.stage = 34
+    run.low.entry = 33
+    run.hp = run.max
+    return enterLow(run)
+  }
+  if (run.stage === 39 && run.low?.abyssClear) {
+    run.stage = 38
+    run.low.entry = 37
     run.hp = run.max
     return enterLow(run)
   }

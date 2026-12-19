@@ -61,7 +61,7 @@ function expectLaunch(g: World, rays: NonNullable<ReturnType<typeof lowSalvo>>) 
 
 describe('Low Signal deep wing expansion', () => {
   it('defines deterministic deep wing rooms, valid doors, and bilingual texts', () => {
-    expect(lowRoomCount).toBe(12)
+    expect(lowRoomCount).toBe(28)
     for (const id of allLowRooms) {
       const t = lowTerrain(id, 17)
       expect(t).toEqual(lowTerrain(id, 17))

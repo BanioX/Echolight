@@ -11,6 +11,18 @@ import { doors, lowTerrain } from './lowWorld'
 import { canCollect, inWhipSweep, lasso, lassoAction, steerSeeker, whip, type Pickup, type ToolEffect } from './lowArms'
 import { lowEnemyPosition, lowEnemyProfile, lowSalvo } from './lowEnemies'
 import { arc, crackCoil, inVent, pullPlug, relayRadius, ringRelay, ventActive, zipToHook } from './lowMechanics'
+import {
+  barrierBroken,
+  breakBarrier,
+  collectTape,
+  hitsBarrier,
+  moverOffset,
+  moverRect,
+  padHit,
+  tapeCollected,
+  tideNova,
+  voltLance,
+} from './lowToys'
 
 export const dt = 1 / 120
 export type Input = {
@@ -60,6 +72,8 @@ export type Effect = Point & { sound: Sound | 'spark'; dx: number; dy: number }
 export const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
 const dist = (x: number, y: number) => Math.sqrt(x * x + y * y)
 const approach = (a: number, b: number, n: number) => a + clamp(b - a, -n, n)
+const lowBossKinds = ['clapper', 'herald', 'dredger', 'leviathan', 'monolith']
+const lowBossStages = [19, 23, 27, 35, 39]
 
 function enemy(kind: string, x: number, y: number, elite: boolean, boss: boolean, run: Run): Enemy {
   const zone = Math.floor(run.stage / 3)
@@ -103,11 +117,11 @@ export function begin(run: Run, vault = false) {
       : vault
         ? chamber(Math.floor(run.stage / 3))
         : terrain(run.stage, run.seed)
-  const boss = low ? run.stage === 19 || run.stage === 23 : run.stage % 3 === 2,
+  const boss = low ? lowBossStages.includes(run.stage) : run.stage % 3 === 2,
     zone = Math.min(2, Math.floor(run.stage / 3))
   const enemies = map.enemies.flatMap((e, id) => {
     if (saved?.defeated.includes(id)) return []
-    const actor = enemy(e.kind, e.x, e.y, !!e.elite, e.kind === 'clapper' || e.kind === 'herald', run)
+    const actor = enemy(e.kind, e.x, e.y, !!e.elite, lowBossKinds.includes(e.kind), run)
     if (low) actor.id = id
     return [actor]
   })
@@ -235,6 +249,34 @@ function damage(g: World, e: Enemy, n: number) {
           r.score += 2400
           emit(g, 'upgrade', g.player.x, g.player.y - 20)
         }
+      } else if (r.stage === 27) {
+        if (!r.low.dredgerClear) {
+          r.low.dredgerClear = true
+          r.max++
+          r.hp = r.max
+          g.shield = true
+          r.score += 2600
+          collectTape(g, 2)
+          emit(g, 'upgrade', g.player.x, g.player.y - 20)
+        }
+      } else if (r.stage === 35) {
+        if (!r.low.leviathanClear) {
+          r.low.leviathanClear = true
+          r.max++
+          r.hp = r.max
+          g.shield = true
+          r.score += 3000
+          emit(g, 'upgrade', g.player.x, g.player.y - 20)
+        }
+      } else if (r.stage === 39) {
+        if (!r.low.abyssClear) {
+          r.low.abyssClear = true
+          r.max++
+          r.hp = r.max
+          g.shield = true
+          r.score += 5000
+          emit(g, 'upgrade', g.player.x, g.player.y - 20)
+        }
       } else {
         r.low.complete = true
       }
@@ -290,12 +332,54 @@ function shoot(g: World) {
     if (gun === 5) s.life = g.boss ? 1.25 : 0.76
     if (gun === 6) s.life = 1.55
     if (gun === 9) s.life = g.boss ? 1.15 : arc.life
-    if (gun === 2 || gun === 3 || gun === 9) s.struck = []
+    if (gun === 10) s.life = g.boss ? 0.95 : voltLance.life
+    if (gun === 2 || gun === 3 || gun === 9 || gun === 10) s.struck = []
   }
   if (has(g, 0)) shot(g, p.x - 9 * Math.cos(a), p.y - 12 - 9 * Math.sin(a), a, 388, false, true)
   emit(g, arm.sound, p.x + 10 * Math.cos(a), p.y - 12 + 10 * Math.sin(a), Math.cos(a), Math.sin(a))
   p.cool = arm.cool / (has(g, 4) ? 1.35 : 1) / (g.fury > 0 ? 1.6 : 1)
   p.fired = 0.095
+}
+function useTideNova(g: World) {
+  const p = g.player
+  const origin = { x: p.x, y: p.y - 12 }
+  const r = tideNova.radius
+  p.cool = tideNova.cool / (g.fury > 0 ? 1.5 : 1)
+  p.fired = 0.14
+  emit(g, tideNova.sound, origin.x, origin.y)
+  emit(g, 'echo', origin.x, origin.y, r)
+  emit(g, 'impact', origin.x, origin.y)
+  if (g.run.low && g.map.relays) {
+    g.map.relays.forEach((relay, id) => {
+      if (dist(relay.x - origin.x, relay.y - origin.y) <= r + 10) ringRelay(g, id)
+    })
+  }
+  if (g.run.low && g.map.coils) {
+    g.map.coils.forEach((coil, id) => {
+      if (dist(coil.x - origin.x, coil.y - 16 - origin.y) <= r + 12) crackCoil(g, id, (e, amt) => damage(g, e, amt))
+    })
+  }
+  if (g.run.low && g.map.barriers) {
+    g.map.barriers.forEach((b, id) => {
+      if (!barrierBroken(g, id) && hitsBarrier(b, origin.x, origin.y, r)) breakBarrier(g, id)
+    })
+  }
+  g.shots = g.shots.filter((s) => {
+    if (!s.hostile || dist(s.x - origin.x, s.y - origin.y) > r) return true
+    emit(g, 'spark', origin.x, origin.y, s.x, s.y)
+    return false
+  })
+  for (const e of g.enemies) {
+    if (e.hp <= 0 || dist(e.x - origin.x, e.y - origin.y) > r + (e.boss ? 20 : 6)) continue
+    if (!e.boss) {
+      e.stun = 0.55
+      e.charge = 0
+      e.cool = Math.max(e.cool, 0.9)
+    }
+    emit(g, 'spark', origin.x, origin.y, e.x, e.y)
+    damage(g, e, tideNova.power * force(g))
+  }
+  if (p.ground < 0) p.vy = Math.min(p.vy, -120)
 }
 function punch(g: World) {
   const p = g.player
@@ -371,6 +455,13 @@ function useWhip(g: World) {
     g.map.coils.forEach((coil, id) => {
       if (inWhipSweep(origin, p.face, { x: coil.x, y: coil.y - 16 }, 14) && crackCoil(g, id, (e, amt) => damage(g, e, amt))) {
         connected = true
+      }
+    })
+  }
+  if (g.run.low && g.map.barriers) {
+    g.map.barriers.forEach((b, id) => {
+      if (!barrierBroken(g, id) && inWhipSweep(origin, p.face, { x: b.x + b.w / 2, y: b.y + b.h / 2 }, Math.max(b.w, b.h) / 2)) {
+        if (breakBarrier(g, id)) connected = true
       }
     })
   }
@@ -507,6 +598,16 @@ function movement(g: World, k: Input) {
   }
   let oldY = p.y
   const wasGrounded = p.ground >= 0
+  const staticCount = g.map.platforms.length
+  const ridingIndex = low && g.map.movers && p.ground >= staticCount ? p.ground - staticCount : -1
+  if (ridingIndex >= 0) {
+    const m = g.map.movers![ridingIndex]
+    const prev = moverOffset(m, g.time - dt)
+    const cur = moverOffset(m, g.time)
+    p.x = clamp(p.x + (cur.dx - prev.dx), 9, g.map.width - 9)
+    p.y = m.y + cur.dy
+    oldY = p.y
+  }
   const dashing = p.dash > 0
   if (p.dash > 0) {
     p.vx = p.face * 610
@@ -520,7 +621,8 @@ function movement(g: World, k: Input) {
     }
   } else {
     const ground = g.map.platforms[p.ground]
-    if (ground && k.drop && ground.h + ground.y < 269) {
+    const canDrop = (ground && ground.h + ground.y < 269) || ridingIndex >= 0
+    if (canDrop && k.drop) {
       p.drop = 0.13
       p.ground = -1
       p.y += 2
@@ -545,11 +647,31 @@ function movement(g: World, k: Input) {
         if (low.lasso) useLasso(g)
       } else if (g.run.weapon === 8) {
         if (low.whip) useWhip(g)
+      } else if (g.run.weapon === 11) {
+        if (low.nova) useTideNova(g)
       } else if (low.pulse && !punch(g)) shoot(g)
     }
   }
   const oldX = p.x
   p.x = clamp(p.x + p.vx * dt, 9, g.map.width - 9)
+  if (low && g.map.barriers) {
+    g.map.barriers.forEach((b, id) => {
+      if (barrierBroken(g, id)) return
+      if (dashing && hitsBarrier(b, p.x, p.y - 12, 10)) {
+        breakBarrier(g, id)
+        return
+      }
+      if (p.y > b.y && p.y - 22 < b.y + b.h) {
+        if (oldX <= b.x - 5 && p.x > b.x - 5) {
+          p.x = b.x - 5.02
+          p.vx = 0
+        } else if (oldX >= b.x + b.w + 5 && p.x < b.x + b.w + 5) {
+          p.x = b.x + b.w + 5.02
+          p.vx = 0
+        }
+      }
+    })
+  }
   // Catch the last few pixels of a ledge. Deeper misses stop at its side.
   for (const f of g.map.platforms) {
     if (f.h + f.y < 270 || p.y <= f.y) continue
@@ -631,6 +753,36 @@ function movement(g: World, k: Input) {
         }
       }
     }
+    if (low && p.ground < 0 && p.drop <= 0 && g.map.movers) {
+      g.map.movers.forEach((m, i) => {
+        if (p.ground >= 0) return
+        const rect = moverRect(m, g.time)
+        const prevTop = moverRect(m, g.time - dt).y
+        if (p.x >= rect.x - 5 && p.x <= rect.x + rect.w + 5 && oldY <= Math.max(rect.y, prevTop) + 2 && p.y >= rect.y - 0.5) {
+          p.ground = staticCount + i
+          p.y = rect.y
+          p.vy = 0
+          p.air = extraJumps
+          p.coyote = 0.092
+        }
+      })
+    }
+  }
+  if (low && !dashing && p.vy >= 0 && g.map.pads) {
+    for (const pad of g.map.pads) {
+      if (padHit(pad, p.x, p.y, oldY)) {
+        p.y = pad.y - 4
+        p.vy = pad.power ?? -375
+        p.ground = -1
+        p.air = extraJumps
+        p.ready = 0
+        p.coyote = 0
+        p.buffer = 0
+        emit(g, 'double', pad.x, pad.y)
+        emit(g, 'echo', pad.x, pad.y - 4, 24)
+        break
+      }
+    }
   }
   if (low && !dashing && !wasGrounded && p.vy > 0) bounce(g, oldY, extraJumps)
   if (p.diving && p.ground >= 0) {
@@ -661,6 +813,11 @@ function movement(g: World, k: Input) {
 function collect(g: World) {
   const p = g.player,
     r = g.run
+  if (r.low && g.map.tapes) {
+    for (const tape of g.map.tapes) {
+      if (!tapeCollected(r, tape.id) && dist(tape.x - p.x, tape.y - (p.y - 12)) < 22) collectTape(g, tape.id)
+    }
+  }
   g.map.pickups = g.map.pickups.filter((o) => {
     const pulled = g.pulledPickup === (o.id ?? o)
     if (!canCollect(g, o)) {
@@ -859,7 +1016,7 @@ function enemies(g: World) {
       e.cool -= dt
       const tele = profile?.telegraph ?? (e.kind === 'sniper' || e.kind === 'siren' ? 0.78 : tide || e.boss ? 0.56 : 0.4)
       if (e.cool <= tele && e.charge === 0) {
-        if (e.kind === 'siren' || e.kind === 'clapper' || e.kind === 'herald') emit(g, 'siren', e.x, e.y)
+        if (lowBossKinds.includes(e.kind) || e.kind === 'siren') emit(g, 'siren', e.x, e.y)
         e.tx = p.x
         e.ty = p.y - 11
       }
@@ -982,10 +1139,20 @@ function projectiles(g: World) {
         }
       }
     } else {
+      if (g.run.low && s.gun === 10 && g.map.coils) {
+        g.map.coils.forEach((coil, id) => {
+          if (dist(coil.x - s.x, coil.y - 16 - s.y) < 20) crackCoil(g, id, (e, amt) => damage(g, e, amt))
+        })
+      }
+      if (g.run.low && s.gun === 10 && g.map.barriers) {
+        g.map.barriers.forEach((b, id) => {
+          if (!barrierBroken(g, id) && hitsBarrier(b, s.x, s.y, 4)) breakBarrier(g, id)
+        })
+      }
       if (g.run.low && g.map.relays) {
         let hitRelay = false
         g.map.relays.forEach((relay, id) => {
-          if (dist(relay.x - s.x, relay.y - s.y) < relayRadius + (s.gun === 9 ? 8 : 2)) {
+          if (dist(relay.x - s.x, relay.y - s.y) < relayRadius + (s.gun === 9 || s.gun === 10 ? 8 : 2)) {
             if (ringRelay(g, id) && !s.struck) hitRelay = true
           }
         })

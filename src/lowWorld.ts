@@ -1,4 +1,5 @@
 import type { Terrain } from './terrain'
+import { chapterDoors, chapterNames, chapterObjectives, chapterStories, chapterTerrain } from './lowChapters'
 
 type Door = {
   x: number
@@ -15,6 +16,7 @@ type Door = {
 // Low Signal is a connected set of scrolling landmarks. Safe ground remains
 // available for recovery while upper routes ask for the newly learned moves.
 export function lowTerrain(stage: number, seed: number): Terrain {
+  if (stage >= 24 && stage <= 39) return chapterTerrain(stage)
   let state = (seed ^ Math.imul(stage + 1, 0x9e3779b9)) >>> 0
   const roll = (n: number) => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
@@ -241,13 +243,18 @@ export function doors(stage: number): Door[] {
         door(760, 222, 22, { needs: 22, arrival: { x: 300, y: 222 } }),
       ]
     case 15:
-      return [door(8, 222, 13), door(1360, 126, 16, { ability: 'dash', guardian: true })]
+      return [
+        door(8, 222, 13),
+        door(1360, 126, 16, { ability: 'dash', guardian: true }),
+        door(306, 156, 26, { needs: 26, arrival: { x: 1180, y: 222 } }),
+      ]
     case 16:
       return [
         door(8, 222, 15),
         door(1110, 162, 18, { needs: 16 }),
         door(1560, 222, 19, { needs: 16, guardian: true }),
         door(914, 124, 20, { needs: 16, ability: 'dash', arrival: { x: 40, y: 222 } }),
+        door(680, 222, 31, { needs: 31, arrival: { x: 960, y: 222 } }),
       ]
     case 17:
       return [door(8, 222, 12)]
@@ -259,11 +266,13 @@ export function doors(stage: number): Door[] {
       return [
         door(8, 222, 16, { arrival: { x: 914, y: 124 } }),
         door(1340, 222, 21, { relays: 2, arrival: { x: 40, y: 222 } }),
+        door(1244, 124, 24, { needs: 20, ability: 'dash', arrival: { x: 48, y: 222 } }),
       ]
     case 21:
       return [
         door(8, 222, 20, { arrival: { x: 1340, y: 222 } }),
         door(1460, 222, 22, { relays: 2, guardian: true, arrival: { x: 40, y: 222 } }),
+        door(766, 112, 28, { needs: 21, ability: 'air', arrival: { x: 48, y: 222 } }),
       ]
     case 22:
       return [
@@ -274,7 +283,7 @@ export function doors(stage: number): Door[] {
     case 23:
       return []
     default:
-      return []
+      return stage >= 24 && stage <= 39 ? chapterDoors(stage) : []
   }
 }
 
@@ -291,6 +300,7 @@ const names: Record<number, [string, string]> = {
   21: ['Turbinenkammer', 'Turbine Vault'],
   22: ['Schleusenlift', 'Sunken Lift'],
   23: ['Resonanzkern', 'Resonance Core'],
+  ...chapterNames,
 }
 
 const stories: Record<number, [string, string]> = {
@@ -342,6 +352,7 @@ const stories: Record<number, [string, string]> = {
     '„Drei kurze, einer lang. Der Resonanzkern antwortet. Zeig ihm den Takt.“',
     '“Three short, one long. The resonance core answers. Keep the rhythm.”',
   ],
+  ...chapterStories,
 }
 
 export function roomName(stage: number, en: boolean): string {
@@ -353,6 +364,7 @@ export function story(stage: number, en: boolean): string {
 }
 
 export function objective(stage: number, visited: number[], en: boolean): string {
+  if (stage >= 24 && stage <= 39) return chapterObjectives[stage]?.[en ? 1 : 0] ?? (en ? 'Follow the quiet signal.' : 'Folge dem leisen Signal.')
   const has = (id: number) => visited.includes(id)
   const lines: Record<number, [string, string]> = {
     12: has(13)

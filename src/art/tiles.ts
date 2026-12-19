@@ -28,6 +28,26 @@ const lowThemes: Theme[] = [
   { white: '#fff0d6', glow: '#efb981', edge: '#9f6b64', dim: '#5b3f57', plate: '#443652' },
   { white: '#e4f6ff', glow: '#9ccbe9', edge: '#5680a6', dim: '#365173', plate: '#33405b' },
   { white: '#e8fffb', glow: '#98f0e4', edge: '#4ba3ad', dim: '#2d5c78', plate: '#31445f' },
+  // Shipyard (24-27)
+  { white: '#fff2d8', glow: '#f3be83', edge: '#a66b56', dim: '#63414a', plate: '#3d374a' },
+  { white: '#ffefd4', glow: '#eab57c', edge: '#9a685b', dim: '#593e4f', plate: '#38384e' },
+  { white: '#ffe8cc', glow: '#ffb875', edge: '#b56e58', dim: '#693c47', plate: '#443548' },
+  { white: '#fff0d6', glow: '#ffbe7d', edge: '#b8725a', dim: '#6c404b', plate: '#3f364c' },
+  // Glass Reef (28-30) & Mirror Gate (31)
+  { white: '#ffeef6', glow: '#f2b8d4', edge: '#a86b92', dim: '#5e4369', plate: '#393d5c' },
+  { white: '#ffedf4', glow: '#f0b2ce', edge: '#b06c90', dim: '#694068', plate: '#3d385a' },
+  { white: '#f7eaff', glow: '#d8b0f7', edge: '#9668b8', dim: '#553f7d', plate: '#3b375e' },
+  { white: '#e2fffb', glow: '#90f2e6', edge: '#4ea1aa', dim: '#2b5973', plate: '#2c445c' },
+  // Cryo Vault (32-35)
+  { white: '#e8faff', glow: '#a2e2ff', edge: '#5694c4', dim: '#325a8a', plate: '#2c4366' },
+  { white: '#e6f9ff', glow: '#98dbff', edge: '#4e8dbd', dim: '#2c5480', plate: '#293e5e' },
+  { white: '#ebf9ff', glow: '#a6e5ff', edge: '#5a99c7', dim: '#335d8a', plate: '#2e4466' },
+  { white: '#efffFF', glow: '#b0ecff', edge: '#62a4cf', dim: '#366591', plate: '#2f496e' },
+  // Abyssal Core (36-39)
+  { white: '#e6fffb', glow: '#90e8e0', edge: '#4b8da6', dim: '#294c70', plate: '#263452' },
+  { white: '#fff2d8', glow: '#e8d094', edge: '#7a8a9e', dim: '#374869', plate: '#29324d' },
+  { white: '#fff5d8', glow: '#ffd48c', edge: '#a68068', dim: '#4d4661', plate: '#33344f' },
+  { white: '#fff7de', glow: '#ffdf92', edge: '#62b8be', dim: '#2c5273', plate: '#283654' },
 ]
 
 class Pen {

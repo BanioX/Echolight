@@ -43,6 +43,7 @@ export type LowRoomProgress = {
   relays?: number[]
   plugs?: number[]
   coils?: number[]
+  barriers?: number[]
 }
 export type LowProgress = {
   rooms: Partial<Record<number, LowRoomProgress>>
@@ -52,6 +53,10 @@ export type LowProgress = {
   seal: boolean
   complete: boolean
   echoClear?: boolean
+  tapes?: number[]
+  dredgerClear?: boolean
+  leviathanClear?: boolean
+  abyssClear?: boolean
 }
 export function createRun(seed: number, rank = [0, 0, 0], hard = false, echoes = 0) {
   const max = 6 + rank[0]

@@ -1,6 +1,7 @@
 import type { Enemy } from '../game'
 import { tideSalvo } from '../tideEnemies'
 import { lowSalvo } from '../lowEnemies'
+import { drawChapterFoe } from './lowBosses'
 
 // One logical pixel per cell. All offsets are integral, including the joints
 // between armour plates, so flipping a sprite never blurs its outline.
@@ -33,7 +34,7 @@ const colors: Record<string, string> = {
   j: '#ffc6f7',
 }
 const sides = [-1, 1]
-class Pixels {
+export class Pixels {
   constructor(
     private ctx: Ctx,
     private flash: boolean,
@@ -1034,7 +1035,8 @@ export function enemyWarning(c: Ctx, e: Enemy, hard: boolean, reduced: boolean) 
   const ring =
     (e.kind === 'siren' && e.phase === 2) ||
     (e.kind === 'clapper' && e.phase === 1) ||
-    (e.kind === 'herald' && e.phase === 1)
+    (e.kind === 'herald' && e.phase === 1) ||
+    (['dredger', 'leviathan', 'monolith'].includes(e.kind) && e.phase === 1)
   const length = ring ? 82 : e.boss ? 540 : 275
   c.strokeStyle = low ? '#ff916e' : '#ff7886'
   c.fillStyle = '#ffdf8f'
@@ -1064,7 +1066,8 @@ export function enemyWarning(c: Ctx, e: Enemy, hard: boolean, reduced: boolean) 
     e.kind === 'prism' ||
     (e.kind === 'siren' && e.phase === 0) ||
     (e.kind === 'clapper' && e.phase === 3) ||
-    (e.kind === 'herald' && e.phase === 3)
+    (e.kind === 'herald' && e.phase === 3) ||
+    (['dredger', 'leviathan', 'monolith'].includes(e.kind) && e.phase === 3)
   ) {
     c.beginPath()
     c.arc(e.tx, e.ty, 15 - 10 * e.charge, 0, Math.PI * 2)
@@ -1089,6 +1092,10 @@ export function foe(
   ctx.scale(facing < 0 ? -1 : 1, 1)
   const p = new Pixels(ctx, flash)
   const f = Math.floor(t * (kind === 'wasp' ? 24 : 10)) & 3
+  if (drawChapterFoe(kind, p, t, charge)) {
+    ctx.restore()
+    return
+  }
   switch (kind) {
     case 'eel':
       eel(p, t, charge)

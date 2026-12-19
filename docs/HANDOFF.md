@@ -1,4 +1,4 @@
-# Echolight 3.0 · Low Signal
+# Echolight 3.2 · Low Signal (The Deep Harbor)
 
 [Cloudflare-PWA spielen](https://echolight.hyseni-alban.workers.dev/) · [Repository](https://github.com/BanioX/Echolight) · [Neue Sitzung](NEUE-SITZUNG.md) · [Archiv der Übergabe 2.2](BLACK-TIDE-2.2.md)
 
@@ -18,16 +18,16 @@ Für weitere Kapitel gilt der Rhythmus **beobachten, gefahrlos üben, kombiniere
 
 | Bereich | Einstieg | Beim Ändern beachten |
 |---|---|---|
-| Welt | `src/lowWorld.ts` | IDs 12–23, Türen mit Bodenhöhe, Gegenrichtung, Signalglocken und Fähigkeit, Texte in DE und EN |
-| Spielfluss | `src/low.ts`, `src/lowMechanics.ts`, `src/game.ts` | 120 Hz, feste Seeds, Wiederkehr, einmalige Funde, Aufwinde, Glocken und Wiedereinstieg nach Tod |
-| Kampf | `src/lowArms.ts`, `src/lowEnemies.ts`, `src/art/` | Warnung und Treffer müssen denselben Ursprung und dieselbe Flugbahn haben |
-| Bedienung | `src/main.ts`, `src/input.ts`, `src/controls.css` | Tutorial, aktive Finger, Tastatur, Gamepad, Sprachwechsel in Pause |
+| Welt | `src/lowWorld.ts`, `src/lowChapters.ts` | IDs 12–39 (5 Biome), Türen mit Bodenhöhe, Gegenrichtung, Signalglocken, Abkürzungen und Texte in DE/EN |
+| Spielfluss | `src/low.ts`, `src/lowMechanics.ts`, `src/lowToys.ts`, `src/game.ts` | 120 Hz, feste Seeds, Wiederkehr, einmalige Funde, Echobänder (0–7), Fähren, Sprungpads, Risswände, Aufwinde, Glocken |
+| Kampf & Grafik | `src/lowArms.ts`, `src/lowEnemies.ts`, `src/art/low.ts`, `src/art/lowChapters.ts`, `src/art/lowBosses.ts` | Warnung und Treffer müssen denselben Ursprung und dieselbe Flugbahn haben; 480×270 Pixelart beibehalten |
+| Bedienung | `src/main.ts`, `src/lowChart.ts`, `src/input.ts`, `src/controls.css` | 28-Raum-Übersicht, Tutorial (28-Bit-Maske), aktive Finger, Tastatur, Gamepad, Sprachwechsel in Pause |
 | Messung | `src/diagnostics.ts` | FPS und Konsole sind optional. Nur lokale, lesende Diagnose ohne Codeausführung |
-| Spielstände | `src/store.ts`, `src/progression.ts` | Schlüssel `echolight.arcade.v2` beibehalten. IDs anhängen, alte Karten und alte Zahlen erhalten |
+| Spielstände | `src/store.ts`, `src/progression.ts` | Schlüssel `echolight.arcade.v2` beibehalten. IDs anhängen, optionale Felder (`barriers`, `tapes`, `dredgerClear`, `leviathanClear`, `abyssClear`) |
 
 Die Geschichte nutzt `lowActive`. Kampagne und Kammern nutzen `active`, `surface` und `detour`. Black Tide nutzt `tideActive`. Ein neues Spiel darf nur den gewählten Platz nach Bestätigung ersetzen. Der Browser trennt Daten nach Ursprung und Profil. Ein Wechsel zwischen der privaten PWA und dem Cloudflare-Worker übernimmt deshalb keine lokalen Spielstände.
 
-Low Signal schaltet das Magnetlasso (ID 7) am Turmfuß (Raum 13), die Elektropeitsche (ID 8) im Pumpenraum (Raum 14) und den Schallbogen (ID 9) in der Turbinenkammer (Raum 21) frei. `visited` liefert die Freischaltungen auch für bestehende Spielstände. Der Waffenwechsel durchläuft Puls, Wirbel, Sucher, Magnetlasso, Elektropeitsche und Schallbogen und überspringt gesperrte Waffen. Das Magnetlasso zieht neben Funden auch **Zugstecker** (`plugs`, einmalige Sofortbelohnung), **Signalglocken** (`relays`) und normale Gegner heran (unterbricht deren Aufladung), stört den Boss leicht oder schwingt LUX zu **Zugankern** (`hooks`). Die Elektropeitsche löscht rote Schüsse, zündet **Stromspulen** (`coils`) mit Kettenblitz + Boost, springt mit Kettenfunken auf benachbarte Gegner über und gibt in der Luft kurzen Auftrieb. Der Luftkern erfordert direkten Kontakt. Der optionale Tiefenflügel (Räume 20–23: Flutgang, Turbinenkammer, Schleusenlift, Resonanzkern) ergänzt Signalglocken, taktvolle Aufwinde (`vents`), einen einmaligen Resonanzkern (`vital`, +1 max. Herz), eine Rückroute in den Pumpenraum sowie die neuen Gegner `buoy`, `angler` und den Boss `herald`. Die `package-lock.json` wurde außerdem wieder auf `wrangler@4.160.0` aus `package.json` abgestimmt, damit `npm ci` in der CI wieder durchläuft.
+In **Version 3.2** wächst Low Signal auf **28 verbundene Räume (`12–39`)** über fünf Biome: Mondkai & Turm (`12–19`), Tiefenflügel (`20–23`), Werft (`24–27`), Glasriff & Spiegeltor (`28–31`), Eiskammer (`32–35`) und Tiefster Grund (`36–39`). Neue Waffen sind **Blitzlanze** (ID `10`, Nietwerk Raum `26`) und **Gezeitenstoß** (ID `11`, Eisrelais Raum `32`). Neue Welt-Elemente in `src/lowToys.ts` sind fahrende Fähren (`movers`), Sprungpads (`pads`), brüchige Risswände (`barriers`) und acht zweisprachige **Echobänder** (`tapes`, Band 03 / ID `2` fällt beim Wrackbagger in Raum `27`). Fünf neue Standardgegner (`urchin`, `barnacle`, `jelly`, `beetle`, `owl`) und drei weitere mehrphasige Bosse (**Wrackbagger** `27`, **Frostleviathan** `35`, **Monolith** `39` mit 5 Phasen) ergänzen Klöppel (`19`) und Herold (`23`). Mit allen acht Echobändern erscheint im Finale ein erweitertes Ende. `package-lock.json` bleibt auf `wrangler@4.160.0` synchronisiert.
 
 ## Harness für die laufende Weiterentwicklung
 

@@ -1,9 +1,10 @@
 // Low Signal scenery. The static pixel layers are rasterised on room entry.
-type Ink = CanvasRenderingContext2D
+import { chapterParticleColor, chapterRooms } from './lowChapters'
+export type Ink = CanvasRenderingContext2D
 const { sin, cos, round, sqrt, PI } = Math
-const ink = '#080b1a'
-const width = 690
-const height = 270
+export const ink = '#080b1a'
+export const width = 690
+export const height = 270
 
 function layer(w: number) {
   const canvas = document.createElement('canvas')
@@ -12,20 +13,20 @@ function layer(w: number) {
   return canvas.getContext('2d')!
 }
 
-function dice(seed: number) {
+export function dice(seed: number) {
   return (n: number) => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return Math.floor((seed * n) / 4294967296)
   }
 }
 
-function box(c: Ink, color: string | CanvasGradient, x: number, y: number, w = 1, h = 1) {
+export function box(c: Ink, color: string | CanvasGradient, x: number, y: number, w = 1, h = 1) {
   if (w <= 0 || h <= 0) return
   c.fillStyle = color
   c.fillRect(round(x), round(y), Math.max(1, round(w)), Math.max(1, round(h)))
 }
 
-function light(c: Ink, x: number, y: number, r: number, color: string) {
+export function light(c: Ink, x: number, y: number, r: number, color: string) {
   const fill = c.createRadialGradient(x, y, 0, x, y, r)
   fill.addColorStop(0, color)
   fill.addColorStop(1, color.slice(0, 7) + '00')
@@ -33,19 +34,19 @@ function light(c: Ink, x: number, y: number, r: number, color: string) {
   c.fillRect(x - r, y - r, r * 2, r * 2)
 }
 
-function oval(c: Ink, color: string, x: number, y: number, rx: number, ry = rx) {
+export function oval(c: Ink, color: string, x: number, y: number, rx: number, ry = rx) {
   for (let i = -ry; i <= ry; i++) {
     const w = round(sqrt(1 - (i / ry) ** 2) * rx)
     box(c, color, x - w, y + i, 2 * w + 1)
   }
 }
 
-function line(c: Ink, color: string, x: number, y: number, end: number, stop: number, size = 1) {
+export function line(c: Ink, color: string, x: number, y: number, end: number, stop: number, size = 1) {
   const steps = Math.ceil(Math.max(Math.abs(end - x), Math.abs(stop - y), 1))
   for (let i = 0; i <= steps; i++) box(c, color, x + (end - x) * i / steps, y + (stop - y) * i / steps, size, size)
 }
 
-function wash(c: Ink, ...colors: string[]) {
+export function wash(c: Ink, ...colors: string[]) {
   const fill = c.createLinearGradient(0, 0, 0, height)
   colors.forEach((color, i) => fill.addColorStop(i / (colors.length - 1), color))
   box(c, fill, 0, 0, c.canvas.width, height)
@@ -56,7 +57,7 @@ function glint(c: Ink, x: number, y: number, color: string) {
   box(c, color, x, y - 2, 1, 5)
 }
 
-function caustics(c: Ink, y: number, color: string, seed: number) {
+export function caustics(c: Ink, y: number, color: string, seed: number) {
   const roll = dice(seed)
   for (let i = 0; i < 102; i++) {
     const x = roll(c.canvas.width)
@@ -67,7 +68,7 @@ function caustics(c: Ink, y: number, color: string, seed: number) {
   }
 }
 
-function ridge(c: Ink, y: number, color: string, seed: number, scale = 1) {
+export function ridge(c: Ink, y: number, color: string, seed: number, scale = 1) {
   const roll = dice(seed)
   let top = y
   for (let x = 0; x < c.canvas.width; x += 2) {
@@ -101,7 +102,7 @@ function coast(back: Ink, front: Ink) {
   }
 }
 
-function arch(c: Ink, x: number, y: number, r: number, h: number, color: string, rim: string) {
+export function arch(c: Ink, x: number, y: number, r: number, h: number, color: string, rim: string) {
   const radius = round(r * 0.56)
   for (let i = -radius; i < h; i++) {
     const span = i < 0 ? Math.max(1, round(r * sqrt(1 - (i / radius) ** 2))) : r
@@ -110,7 +111,7 @@ function arch(c: Ink, x: number, y: number, r: number, h: number, color: string,
   }
 }
 
-function masonry(c: Ink, dark: string, edge: string, seed: number) {
+export function masonry(c: Ink, dark: string, edge: string, seed: number) {
   const roll = dice(seed)
   for (let y = 0; y < 242; y += 17) {
     for (let x = (y % 2 ? -19 : -2); x < c.canvas.width; x += 43) {
@@ -122,7 +123,7 @@ function masonry(c: Ink, dark: string, edge: string, seed: number) {
   }
 }
 
-function ribs(c: Ink, x: number, y: number, r: number, color: string, rim: string) {
+export function ribs(c: Ink, x: number, y: number, r: number, color: string, rim: string) {
   for (let a = 0; a <= PI; a += 0.018) {
     const px = x + cos(a) * r
     const py = y - sin(a) * r * 0.72
@@ -137,7 +138,7 @@ function ribs(c: Ink, x: number, y: number, r: number, color: string, rim: strin
   }
 }
 
-function mechanism(c: Ink, x: number, y: number, r: number, body: string, metal: string, color: string, hub: string) {
+export function mechanism(c: Ink, x: number, y: number, r: number, body: string, metal: string, color: string, hub: string) {
   for (let i = 0; i < 24; i++) {
     const a = (2 * PI * i) / 24
     const rx = x + cos(a) * (r + 1)
@@ -188,7 +189,7 @@ function foot(back: Ink, front: Ink) {
   }
 }
 
-function pipe(c: Ink, x: number, y: number, length: number, thick: number, metal: string, highlight: string, horizontal = false) {
+export function pipe(c: Ink, x: number, y: number, length: number, thick: number, metal: string, highlight: string, horizontal = false) {
   const draw = (a: number, b: number, w: number, h: number, color: string) => {
     if (horizontal) box(c, color, x + b, y + a, h, w)
     else box(c, color, x + a, y + b, w, h)
@@ -338,7 +339,7 @@ function secret(back: Ink, front: Ink) {
   }
 }
 
-function kelp(c: Ink, x: number, y: number, size: number, color: string) {
+export function kelp(c: Ink, x: number, y: number, size: number, color: string) {
   const roll = dice(x + y)
   for (let i = 0; i < 5; i++) {
     const h = size * (0.45 + roll(70) / 100)
@@ -491,11 +492,11 @@ function resonance(back: Ink, front: Ink) {
   }
 }
 
-const rooms = [coast, foot, pumps, shaft, gallery, secret, trial, bell, conduit, turbine, lift, resonance]
+const rooms = [coast, foot, pumps, shaft, gallery, secret, trial, bell, conduit, turbine, lift, resonance, ...chapterRooms]
 let room: { stage: number; back: HTMLCanvasElement; front: HTMLCanvasElement } | undefined
 
 export function drawLow(c: Ink, stage: number, cam: number, mapWidth: number, t: number, reduced: boolean, panorama: HTMLImageElement) {
-  const arena = stage === 19 || stage === 23
+  const arena = stage === 19 || stage === 23 || stage === 27 || stage === 35 || stage === 39
   if (room?.stage !== stage) {
     const back = layer(arena ? 480 : width)
     const front = layer(arena ? 480 : width)
@@ -523,13 +524,10 @@ export function drawLow(c: Ink, stage: number, cam: number, mapWidth: number, t:
       const y = height - ((i * 59 + t * (4 + i % 8)) % height)
       if (y < 15) continue
       c.globalAlpha = stage === 12 ? 0.46 + 0.25 * sin(t * 1.8 + i) : 0.17 + 0.13 * sin(t + i * 3)
-      box(
-        c,
-        stage === 12 ? '#a2e4ff' : stage === 17 ? '#dcabf0' : stage === 21 ? '#ffdca6' : stage >= 20 ? '#93f4ea' : '#cee5ec',
-        x,
-        y,
-        i % 7 ? 1 : 2,
-      )
+      const tint = stage >= 24
+        ? chapterParticleColor(stage)
+        : stage === 12 ? '#a2e4ff' : stage === 17 ? '#dcabf0' : stage === 21 ? '#ffdca6' : stage >= 20 ? '#93f4ea' : '#cee5ec'
+      box(c, tint, x, y, i % 7 ? 1 : 2)
       if (stage >= 14 && i % 8 === 0) {
         box(c, '#d3fce3', x - 1, y + 1, 1, 2)
         box(c, '#d3fce3', x + 2, y + 1, 1, 2)

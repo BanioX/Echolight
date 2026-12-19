@@ -1417,6 +1417,62 @@ canvas {
     height: 1.35rem;
   }
 }
+.low-map {
+  margin-bottom: 0.85rem;
+}
+.low-chapters {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+.low-chapter h3 {
+  margin: 0 0 0.28rem;
+  font-size: 0.68rem;
+  color: #9e96bf;
+  letter-spacing: 0.08em;
+}
+.low-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.low-track [data-room] {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.26em 0.36em;
+  color: #bbb5d2;
+  border: 1px solid #494163;
+  background: #100e24;
+  font-size: clamp(9.5px, 0.68rem, 12px);
+  min-width: 0;
+}
+.low-track .room-label {
+  overflow-wrap: anywhere;
+}
+.low-track [data-room].unknown {
+  color: #a19ab7;
+  background: #111022;
+  border-color: #29263f;
+}
+.low-track [data-room].seen {
+  color: #b1f4e6;
+  border-color: #28857e;
+}
+.low-track [data-room].now {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: #33283d;
+}
+@media (orientation: portrait) {
+  .low-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+}
 
 .home {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);

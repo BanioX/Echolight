@@ -23,6 +23,7 @@ import { read, write } from './store'
 import { exploreLow, isLow, lowAbilities, retryLow, startLow, travelLow } from './low'
 import { objective, roomName, story } from './lowWorld'
 import { lowChart, lowRoomCount } from './lowChart'
+import { echoTapes, lowBossCount, totalTapes } from './lowToys'
 import { diagnostics } from './diagnostics'
 
 let game: World | undefined, controls: Controls | undefined, scene: Scene | undefined
@@ -96,7 +97,11 @@ function home() {
   const active = save.lowActive
   const newGame = tr('Neues Spiel', 'New game')
   const continueGame = tr('Fortsetzen', 'Continue')
-  const completed = active?.run.low?.complete ? tr(' · Abgeschlossen', ' · Completed') : ''
+  const completed = active?.run.low?.abyssClear
+    ? tr(' · Vollendet', ' · Completed')
+    : active?.run.low?.complete
+      ? tr(' · Glocke frei', ' · Bell freed')
+      : ''
   const language = tr('Sprache wechseln · English', 'Change language · Deutsch')
   screen.innerHTML = `<div class="home">
     <div class="utility">
@@ -114,7 +119,7 @@ function home() {
       ${btn('archive', 'archive', tr('Archiv', 'Archive'), 'archive-link')}
       </nav>
     </div>
-    <footer>Version 3.0</footer>
+    <footer>Version 3.2</footer>
   </div>`
 }
 function archive() {
@@ -249,7 +254,17 @@ function resume() {
   raf = requestAnimationFrame(frame)
 }
 const idle = { axis: 0, held: false, jump: false, fire: false, dash: false, drop: false }
-const lowMusic = [0, 1, 6, 3, 2, 0, 5, 7, 6, 2, 1, 4]
+const lowMusic = [
+  0, 1, 6, 3, 2, 0, 5, 7, 6, 2, 1, 4,
+  // Shipyard (24-27)
+  6, 1, 3, 4,
+  // Glass Reef (28-30) & Mirror Gate (31)
+  2, 0, 5, 1,
+  // Cryo Vault (32-35)
+  6, 2, 3, 4,
+  // Abyssal Core (36-39)
+  5, 0, 1, 7,
+]
 function frame(stamp: number) {
   const g = game
   if (!g || !scene || !controls || popup.open) return
@@ -507,18 +522,22 @@ function start() {
 }
 function lowPause(g: World) {
   const r = g.run
-  const goal = r.low?.echoClear && r.stage === 22
-    ? tr('Der Resonanzkern ist ruhig. Alle Wege bleiben offen.', 'The resonance core is calm. Every path remains open.')
-    : r.low?.complete && r.stage === 16
-      ? tr('Die Glocke klingt. Jetzt kannst du die ungeöffneten Wege erkunden.', 'The bell is ringing. You can explore the routes you missed.')
-      : objective(r.stage, r.visited, english())
+  const goal = r.low?.abyssClear && r.stage === 38
+    ? tr('Der Monolith leuchtet wieder. Alle 28 Räume bleiben offen.', 'The monolith shines again. All 28 rooms remain open.')
+    : r.low?.echoClear && r.stage === 22
+      ? tr('Der Resonanzkern ist ruhig. Alle Wege bleiben offen.', 'The resonance core is calm. Every path remains open.')
+      : r.low?.complete && r.stage === 16
+        ? tr('Die Glocke klingt. Jetzt kannst du die ungeöffneten Wege erkunden.', 'The bell is ringing. You can explore the routes you missed.')
+        : objective(r.stage, r.visited, english())
   const relays = g.map.relays?.length
     ? ` <span aria-hidden="true">·</span> ${tr('Glocken', 'Bells')} ${r.low?.rooms[r.stage]?.relays?.length ?? 0}/${g.map.relays.length}`
     : ''
+  const tapes = r.low?.tapes?.length ?? 0
+  const bosses = lowBossCount(r)
   panel(
     tr('Pause', 'Pause'),
     `<p class="low-objective">${goal}</p>
-    <p class="small low-progress">${tr('Räume entdeckt', 'Rooms discovered')} ${r.visited.length}/${lowRoomCount}${relays} <span aria-hidden="true">·</span> ${clock(r.elapsed)}</p>
+    <p class="small low-progress">${tr('Räume', 'Rooms')} ${r.visited.length}/${lowRoomCount} <span aria-hidden="true">·</span> ${tr('Bänder', 'Tapes')} ${tapes}/${totalTapes} <span aria-hidden="true">·</span> ${tr('Bosse', 'Bosses')} ${bosses}/5${relays} <span aria-hidden="true">·</span> ${clock(r.elapsed)}</p>
     ${lowChart(r, english())}
     <div class="low-pause-actions">
       ${btn('close', 'play', tr('Weiterspielen', 'Resume'), 'primary')}
@@ -533,12 +552,18 @@ function lowPause(g: World) {
   )
 }
 function lowLog(g: World) {
+  const foundTapes = g.run.low?.tapes ?? []
+  const tapesHtml = echoTapes.map((tape, id) => {
+    const owned = foundTapes.includes(id)
+    const idx = english() ? 1 : 0
+    return `<article><h3>${owned ? '◆ ' : '◇ '}${tape.title[idx]}</h3><p>${owned ? tape.text[idx] : tr('Versteckt im tiefen Hafen.', 'Hidden inside the deep harbor.')}</p></article>`
+  }).join('')
   const entries = [...g.run.visited].reverse().map((stage) =>
     `<article><h3>${roomName(stage, english())}</h3><p>${story(stage, english())}</p></article>`,
   ).join('')
   panel(
     tr('Funkbuch', 'Radio log'),
-    entries + btn('close', 'back', tr('Zurück', 'Back'), 'primary'),
+    `<h3>${tr('Echobänder', 'Echo-Tapes')} · ${foundTapes.length}/${totalTapes}</h3>${tapesHtml}<h3>${tr('Raumprotokoll', 'Room log')}</h3>${entries}${btn('close', 'back', tr('Zurück', 'Back'), 'primary')}`,
     pause,
     'wide',
     true,
@@ -556,8 +581,9 @@ function lowHelp() {
      <b>S / ↓</b> ${tr('Tür betreten · durch Stege fallen', 'Enter door · drop through platforms')}
      <b>Esc / P</b> Pause
    </div>
-   <p>${tr('Drücke in der Luft erneut auf Sprung, sobald der Luftsprung verfügbar ist. Dash reflektiert feindliche Schüsse.', 'Press jump again in midair once the air jump is available. Dash reflects enemy shots.')}</p>
-   <p>${tr('Tippe auf den Waffennamen, um zur nächsten freigeschalteten Waffe zu wechseln. Am Turmfuß zieht das Magnetlasso Funde, Zugstecker, Signalglocken und Gegner heran oder schwingt dich zu Zugankern. Den Luftkern sammelst du direkt ein. Im Pumpenraum trifft die Elektropeitsche mehrere Gegner mit Kettenfunken, löscht rote Schüsse und lädt Stromspulen auf. In der Turbinenkammer durchdringt der Schallbogen Gegner und schlägt Signalglocken an.', 'Tap the weapon name to cycle through unlocked weapons. At the Tower Foot, the Lasso pulls pickups, plugs, signal bells and foes, or zips you to grapple hooks. Collect the air core by touching it. In the Pump Room, the Whip hits several foes with chain sparks, clears red shots and charges storm coils. In the Turbine Vault, the Arc pierces foes and rings signal bells.')}</p>
+   <p>${tr('Drücke in der Luft erneut auf Sprung, sobald der Luftsprung verfügbar ist. Dash reflektiert feindliche Schüsse und bricht Risswände auf.', 'Press jump again in midair once the air jump is available. Dash reflects enemy shots and shatters cracked bulkheads.')}</p>
+   <p>${tr('Tippe auf den Waffennamen, um zur nächsten freigeschalteten Waffe zu wechseln. Am Turmfuß zieht das Magnetlasso Funde, Zugstecker, Signalglocken und Gegner heran oder schwingt dich zu Zugankern. Im Pumpenraum trifft die Elektropeitsche mehrere Gegner mit Kettenfunken, löscht rote Schüsse, bricht Risswände und lädt Stromspulen auf. In der Turbinenkammer durchdringt der Schallbogen Gegner und schlägt Signalglocken an. Im Nietwerk bricht die Blitzlanze Risswände und lädt Spulen aus der Ferne. Im Eisrelais räumt der Gezeitenstoß rundum Schüsse weg, schlägt Glocken und sprengt Schotten.', 'Tap the weapon name to cycle through unlocked weapons. At the Tower Foot, the Lasso pulls pickups, plugs, signal bells and foes, or zips you to grapple hooks. In the Pump Room, the Whip hits several foes with chain sparks, clears red shots, breaks bulkheads and charges storm coils. In the Turbine Vault, the Arc pierces foes and rings signal bells. In the Rivet Armory, the Volt Lance breaks bulkheads and charges coils from afar. At the Glacial Relay, the Tide Nova clears shots around you, rings bells and shatters bulkheads.')}</p>
+   <p class="small">${tr('Sprungpads katapultieren dich nach oben und laden Luftsprung sowie Dash neu. Sammle alle acht Echobänder für das vollständige Archiv.', 'Spring pads launch you upward and refresh air jump and dash. Collect all eight Echo-Tapes for the full archive.')}</p>
    <p class="small">${tr('Gamepad · Stick zum Laufen, A für Sprung, X für Feuer, B für Dash, Y für Waffenwechsel.', 'Gamepad · stick to move, A to jump, X to fire, B to dash, Y to switch weapons.')}</p>
    ${btn('close', 'check', tr('Verstanden', 'Got it'), 'primary')}`,
     pause,
@@ -665,15 +691,21 @@ function conclude(g: World) {
   const pending = won && g.run.stage === 8 && save.echoes === fullSignal
   if (low) {
     if (won) {
-      if (g.run.stage === 19) save.lowCompleted = true
+      if (g.run.stage === 19 || g.run.stage === 39) save.lowCompleted = true
       save.lowTutorials |= tutorialBit(g.run.stage)
     }
     persist()
     diagnostics.log(
       won
-        ? g.run.stage === 23
-          ? tr('Der Resonanzkern antwortet.', 'The resonance core answers.')
-          : tr('Die dritte Glocke klingt.', 'The third bell rings.')
+        ? g.run.stage === 39
+          ? tr('Der Monolith leuchtet.', 'The monolith shines.')
+          : g.run.stage === 35
+            ? tr('Der Frostleviathan schweigt.', 'The frost leviathan rests.')
+            : g.run.stage === 27
+              ? tr('Der Wrackbagger ruht.', 'The wreck dredger rests.')
+              : g.run.stage === 23
+                ? tr('Der Resonanzkern antwortet.', 'The resonance core answers.')
+                : tr('Die dritte Glocke klingt.', 'The third bell rings.')
         : tr('Signal verloren.', 'Signal lost.'),
     )
   } else if (!won) bankRun(g)
@@ -698,17 +730,44 @@ function conclude(g: World) {
 }
 function lowResult(g: World) {
   const won = g.end === 'clear'
-  const core = won && g.run.stage === 23
+  const stage = g.run.stage
+  const core = won && stage === 23
+  const dredger = won && stage === 27
+  const leviathan = won && stage === 35
+  const monolith = won && stage === 39
+  const tapes = g.run.low?.tapes?.length ?? 0
+  const allTapes = monolith && tapes >= totalTapes
   audio.pause(true)
-  const text = core
-    ? tr('Der Herold verstummt, und ein ruhiger Ton trägt durch den Flutgang. Ivas Leitung bleibt glasklar. Dein maximales Leben steigt dauerhaft um ein Herz.', 'The herald falls quiet, and a steady tone carries through the conduit. Iva’s line turns crystal clear. Your maximum health increases by one heart.')
-    : won
-      ? tr('Die dritte Glocke klingt. Der Notaufzug bringt Iva nach oben. Sie kniet sich neben LUX und klopft auf seinen Helm. Drei kurze Schläge und ein langer.', 'The third bell rings. The emergency lift carries Iva to the surface. She kneels beside LUX and taps his helmet. Three short knocks and one long.')
-      : tr('Iva hält die Funkverbindung. LUX kann am Eingang dieses Raums neu beginnen.', 'Iva holds the channel open. LUX can retry from the entrance to this room.')
+  const text = monolith
+    ? allTapes
+      ? tr('Drei kurze Schläge, ein langer. Der Monolith trägt euer Licht bis an den Horizont. Alle acht Echobänder spielen im Einklang: Niemand bleibt je allein unter dem Hafen zurück. Dein maximales Leben steigt dauerhaft um ein Herz.', 'Three short knocks, one long. The monolith carries your light to the horizon. All eight Echo-Tapes play in harmony: nobody gets left beneath the harbor alone. Your maximum health increases by one heart.')
+      : tr('Der Monolith erwacht und sendet einen warmen, goldenen Impuls hinauf zum Leuchtturm. Alle 28 Räume des tiefen Hafens bleiben offen – auch die fehlenden Echobänder warten noch. Dein maximales Leben steigt dauerhaft um ein Herz.', 'The monolith awakens and sends a warm golden pulse up to the lighthouse. All 28 rooms of the deep harbor remain open—any missing Echo-Tapes still wait below. Your maximum health increases by one heart.')
+    : leviathan
+      ? tr('Die Eiskaverne wird still, und die Schleuse zum Abgrundschacht entriegelt sich. Dein maximales Leben steigt dauerhaft um ein Herz.', 'The cryo vault falls silent, and the lock to the abyssal descent opens. Your maximum health increases by one heart.')
+      : dredger
+        ? tr('Der Wrackbagger verstummt. Im Steuerkasten liegt Band 03 – und die alten Werftschleusen geben das Glasriff frei. Dein maximales Leben steigt dauerhaft um ein Herz.', 'The wreck dredger falls quiet. Inside its console rests Tape 03—and the old drydock locks open the glass reef. Your maximum health increases by one heart.')
+        : core
+          ? tr('Der Herold verstummt, und ein ruhiger Ton trägt durch den Flutgang. Ivas Leitung bleibt glasklar. Dein maximales Leben steigt dauerhaft um ein Herz.', 'The herald falls quiet, and a steady tone carries through the conduit. Iva’s line turns crystal clear. Your maximum health increases by one heart.')
+          : won
+            ? tr('Die dritte Glocke klingt. Der Notaufzug bringt Iva nach oben. Sie kniet sich neben LUX und klopft auf seinen Helm. Drei kurze Schläge und ein langer.', 'The third bell rings. The emergency lift carries Iva to the surface. She kneels beside LUX and taps his helmet. Three short knocks and one long.')
+            : tr('Iva hält die Funkverbindung. LUX kann am Eingang dieses Raums neu beginnen.', 'Iva holds the channel open. LUX can retry from the entrance to this room.')
+  const heading = monolith
+    ? allTapes
+      ? tr('Alle acht Bänder', 'All eight tapes')
+      : tr('Das tiefe Licht', 'The deep light')
+    : leviathan
+      ? tr('Stille unter Eis', 'Silence under ice')
+      : dredger
+        ? tr('Werft befreit', 'Shipyard freed')
+        : core
+          ? tr('Resonanz geweckt', 'Resonance awakened')
+          : won
+            ? tr('Der dritte Schlag', 'The third strike')
+            : tr('Signal verloren', 'Signal lost')
   panel(
-    core ? tr('Resonanz geweckt', 'Resonance awakened') : won ? tr('Der dritte Schlag', 'The third strike') : tr('Signal verloren', 'Signal lost'),
+    heading,
     `<p class="transmission">${text}</p>
-    <p class="small">${roomName(g.run.stage, english())} · ${clock(g.run.elapsed)}</p>
+    <p class="small">${roomName(stage, english())} · ${tr('Bänder', 'Tapes')} ${tapes}/${totalTapes} · ${tr('Bosse', 'Bosses')} ${lowBossCount(g.run)}/5 · ${clock(g.run.elapsed)}</p>
     <div class="stack">${won ? btn('low-explore', 'map', tr('Weiter erkunden', 'Keep exploring'), 'primary') : btn('low-retry', 'restart', tr('Raum erneut versuchen', 'Retry room'), 'primary')}
     ${btn(won ? 'low-finish' : 'home', 'back', tr('Hauptmenü', 'Main menu'))}</div>`,
     home,

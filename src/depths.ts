@@ -2,6 +2,7 @@ import type { Terrain } from './terrain'
 import type { World } from './game'
 import { lasso, seeker, whip, whorl } from './lowArms'
 import { arc } from './lowMechanics'
+import { tideNova, voltLance } from './lowToys'
 
 export const arms = [
   {
@@ -54,6 +55,8 @@ export const arms = [
   lasso,
   whip,
   arc,
+  voltLance,
+  tideNova,
 ] as const
 
 export const recordings = [

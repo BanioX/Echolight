@@ -99,6 +99,8 @@ describe('Low Signal', () => {
       lasso: false,
       whip: false,
       arc: false,
+      volt: false,
+      nova: false,
     })
 
     step(g, { jump: true, held: true, fire: true, dash: true, swap: true })

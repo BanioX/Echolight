@@ -3,6 +3,10 @@ export type Vent = { x: number; y: number; w: number; h: number; period: number;
 export type Plug = { x: number; y: number; reward: 'heart' | 'shell' | 'gem' }
 export type Hook = { x: number; y: number }
 export type Coil = { x: number; y: number }
+export type Pad = { x: number; y: number; w?: number; power?: number }
+export type Barrier = { x: number; y: number; w: number; h: number }
+export type Mover = { x: number; y: number; w: number; dx: number; dy: number; period: number; phase?: number }
+export type Tape = { x: number; y: number; id: number }
 export type Terrain = {
   width: number
   platforms: { x: number; y: number; w: number; h: number }[]
@@ -27,6 +31,14 @@ export type Terrain = {
       | 'buoy'
       | 'angler'
       | 'herald'
+      | 'urchin'
+      | 'barnacle'
+      | 'jelly'
+      | 'beetle'
+      | 'owl'
+      | 'dredger'
+      | 'leviathan'
+      | 'monolith'
     elite?: boolean
   }[]
   signs: { x: number; y: number; text: string }[]
@@ -35,6 +47,10 @@ export type Terrain = {
   plugs?: Plug[]
   hooks?: Hook[]
   coils?: Coil[]
+  pads?: Pad[]
+  barriers?: Barrier[]
+  movers?: Mover[]
+  tapes?: Tape[]
 }
 
 // Main paths and balconies use [left edge, top, width]. Ground encounters and
