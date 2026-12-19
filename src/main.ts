@@ -552,6 +552,7 @@ function lowHelp() {
      <b>Esc / P</b> Pause
    </div>
    <p>${tr('Drücke in der Luft erneut auf Sprung, sobald der Luftsprung verfügbar ist. Dash reflektiert feindliche Schüsse.', 'Press jump again in midair once the air jump is available. Dash reflects enemy shots.')}</p>
+   <p>${tr('Tippe auf den Waffennamen, um zur nächsten freigeschalteten Waffe zu wechseln. Am Turmfuß zieht das Magnetlasso nahe Funde heran. Den Luftkern sammelst du direkt ein. Im Pumpenraum trifft die Elektropeitsche mehrere Gegner und löscht rote Schüsse in Reichweite.', 'Tap the weapon name to cycle through unlocked weapons. At the Tower Foot, the Lasso pulls in nearby pickups. Collect the air core by touching it. In the Pump Room, the Whip can hit several enemies and clear red shots within reach.')}</p>
    <p class="small">${tr('Gamepad · Stick zum Laufen, A für Sprung, X für Feuer, B für Dash, Y für Waffenwechsel.', 'Gamepad · stick to move, A to jump, X to fire, B to dash, Y to switch weapons.')}</p>
    ${btn('close', 'check', tr('Verstanden', 'Got it'), 'primary')}`,
     pause,
@@ -595,7 +596,7 @@ function help() {
  </div>
  <p>Halte Richtung Wand zum Klettern. Sprung stößt dich ab. Drücke in der Luft erneut auf Sprung. Längeres Halten erhöht den Sprung. Der Puls zielt automatisch.</p>
  <p>Dashe durch Gegner, um Dash und Luftsprung aufzuladen. Ein Dash wirft feindliche Schüsse zurück. Türkise Kristalle geben dir fünf Sekunden Schnellfeuer.</p>
- <p>Tippe auf den Waffennamen oder drücke Q. ${arms.map((a) => '<b>' + a.name + '</b> · ' + a.detail).join(' ')} Die Lanze wird mit dem ersten Signal oder nach ANKER verfügbar.</p>
+ <p>Tippe auf den Waffennamen oder drücke Q. ${arms.slice(0, 5).map((a) => '<b>' + a.name + '</b> · ' + a.detail).join(' ')} Die Lanze wird mit dem ersten Signal oder nach ANKER verfügbar.</p>
  <p>In Black Tide sind alle fünf Waffen verfügbar. Die Muschel blockt einen Treffer. Die Batterie löscht feindliche Geschosse und trifft Gegner in der Nähe. Spring über die Wellen der Gleiter und weiche dem Kreuzfeuer der Prismen aus.</p>
  <p>Schilde öffnen sich vor einem Schuss. Ein Dash oder die Lanze dringt sofort durch. Halte Abstand von orangefarbenen Minenrochen.</p>
  <p class="small">Gamepad im Lauf · Stick, A für Sprung, X für Feuer, B für Dash, Y für Waffenwechsel. Auf dem Handy empfehlen wir Querformat.</p>

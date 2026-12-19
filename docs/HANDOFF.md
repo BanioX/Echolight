@@ -27,6 +27,8 @@ Für weitere Kapitel gilt der Rhythmus **beobachten, gefahrlos üben, kombiniere
 
 Die Geschichte nutzt `lowActive`. Kampagne und Kammern nutzen `active`, `surface` und `detour`. Black Tide nutzt `tideActive`. Ein neues Spiel darf nur den gewählten Platz nach Bestätigung ersetzen. Der Browser trennt Daten nach Ursprung und Profil. Ein Wechsel zwischen der privaten PWA und dem Cloudflare-Worker übernimmt deshalb keine lokalen Spielstände.
 
+Low Signal schaltet das Magnetlasso (ID 7) am Turmfuß (Raum 13) und die Elektropeitsche (ID 8) im Pumpenraum (Raum 14) frei. `visited` liefert die Freischaltungen auch für bestehende Spielstände. Der Waffenwechsel durchläuft Puls, Wirbel, Sucher, Magnetlasso und Elektropeitsche und überspringt gesperrte Waffen. Der Schild über dem ersten Turmsteg und der Kristall über der Lücke im oberen Gang dienen zum Üben mit dem Lasso. Der Luftkern erfordert direkten Kontakt.
+
 ## Harness für die laufende Weiterentwicklung
 
 1. **Eine Beobachtung pro Iteration festhalten.** Beispiel für den nächsten Spieltest ist der Rückweg vom Pumpwerk. Finden neue Spieler die erhöhte Tür ohne Hilfe? Notiere anonym Raum, Eingabegerät, Seed, erste Fehlaktion und Zeit bis zum Erkennen. Keine Telemetrie hochladen.

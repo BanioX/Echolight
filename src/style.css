@@ -1007,6 +1007,18 @@ canvas {
   background: currentColor;
   clip-path: polygon(0 0, 100% 0, 100% 25%, 65% 25%, 65% 50%, 45% 50%, 35% 100%, 0 100%, 15% 50%, 0 50%);
 }
+.arm[data-tool='lasso']::before {
+  height: 1em;
+  clip-path: polygon(
+    37% 0, 76% 0, 100% 24%, 100% 56%, 76% 80%, 42% 80%, 16% 100%, 0 100%, 28% 67%,
+    15% 54%, 15% 24%, 37% 0, 40% 17%, 31% 28%, 31% 49%, 45% 63%, 72% 63%, 85% 50%,
+    85% 30%, 72% 17%, 40% 17%
+  );
+}
+.arm[data-tool='whip']::before {
+  height: 1em;
+  clip-path: polygon(0 86%, 36% 50%, 57% 61%, 76% 27%, 61% 25%, 100% 0, 90% 53%, 83% 42%, 62% 80%, 40% 70%, 10% 100%, 0 100%);
+}
 @media (any-pointer: coarse) {
   .arm {
     min-height: 44px;

@@ -330,6 +330,10 @@ def test_low(url):
     expect(page.locator('.low-chart [aria-current="location"]')).to_have_attribute('data-room', '12')
     expect(page.locator('.low-chart [data-room="17"]')).to_contain_text('Unbekannt')
     capture('LowSignal-Karte')
+    click('low-help')
+    expect(page.locator('dialog')).to_contain_text('Magnetlasso')
+    expect(page.locator('dialog')).to_contain_text('Elektropeitsche')
+    click('close')
     click('home')
     original = state()
     assert original['active']['map'] == campaign['map']
@@ -351,6 +355,10 @@ def test_low(url):
     assert state()['lowActive']['run']['visited'] == [12]
 
     click('pause')
+    click('low-help')
+    expect(page.locator('dialog')).to_contain_text('Lasso pulls in nearby pickups')
+    expect(page.locator('dialog')).to_contain_text('Whip can hit several enemies')
+    click('close')
     click('settings')
     for key in ('fps', 'debug'):
         page.locator(f'input[data-key="{key}"]').check()
@@ -387,6 +395,11 @@ def test_low(url):
     expect(fps).to_be_hidden()
     page.keyboard.press('s')
     expect(title).to_have_text('Tower Foot')
+    expect(action('swap')).to_have_text('Pulse')
+    page.keyboard.press('q')
+    expect(action('swap')).to_have_text('Lasso')
+    page.keyboard.press('q')
+    expect(action('swap')).to_have_text('Pulse')
     assert state()['lowActive']['run']['visited'] == [12, 13]
     assert state()['lowTutorials'] & 1
     page.keyboard.down('a')
@@ -561,6 +574,18 @@ def test_touch(url):
 
     load(low['gallery'], 'lowActive')
     expect(page.get_by_test_id('touch-fire')).to_be_visible()
+    weapon = action('swap')
+    expect(weapon).to_have_text('Wirbel')
+    weapon.tap()
+    expect(weapon).to_have_text('Lasso')
+    weapon.tap()
+    expect(weapon).to_have_text('Peitsche')
+    page.reload()
+    action('low-continue').tap()
+    expect(weapon).to_have_text('Peitsche')
+    assert state()['lowActive']['run']['weapon'] == 8
+    weapon.tap()
+    expect(weapon).to_have_text('Puls')
     dash = page.get_by_test_id('touch-dash')
     expect(dash).to_be_visible()
     initial_x = state()['lowActive']['player']['x']

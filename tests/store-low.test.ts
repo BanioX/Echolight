@@ -49,3 +49,15 @@ it('speichert Low-Signal-Fortschritt, Niederlage und Einstellungen', () => {
   expect(write(save)).toBe(true)
   expect(read()).toEqual(save)
 })
+
+it.each([[7, 13], [8, 14]])('lädt Werkzeug %i nach dem Besuch von Raum %i', (weapon, room) => {
+  const save = read()
+  save.lowActive = startLow(42)
+  save.lowActive.run.weapon = weapon
+  expect(write(save)).toBe(true)
+  expect(read().lowActive).toBeNull()
+
+  for (let visited = 13; visited <= room; visited++) save.lowActive.run.visited.push(visited)
+  expect(write(save)).toBe(true)
+  expect(read().lowActive).toEqual(save.lowActive)
+})

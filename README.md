@@ -21,7 +21,7 @@ npm run dev
 - **Mobil** Querformat empfohlen. Berühre die linke Spielfläche, um den Bewegungsstick einzublenden. Angriff, Sprung und Dash liegen rechts.
 - **Tastatur** A/D oder Pfeile zum Laufen, Leertaste/W/↑ zum Springen, J/C zum Angreifen, Q/E zum Waffenwechsel, Umschalt/K/X für Dash und Esc/P für Pause.
 - **Gamepad** Stick oder Steuerkreuz zum Laufen, A zum Springen, X zum Angriff, B für Dash und Y zum Waffenwechsel.
-- **Fähigkeiten** Am Turmfuß erwacht der Puls. In den Pumpen findest du den Luftsprung. Der obere Gang gibt den Dash frei. Die Galerie birgt den Wirbel. Ein Dash-Siegel führt zu einem geheimen Raum mit dem Sucher.
+- **Fähigkeiten** Am Turmfuß werden Puls und Magnetlasso verfügbar. Das Lasso zieht Gegenstände wie Schilde und Kristalle aus bis zu 145 Pixeln heran. Im Pumpenraum trifft die Elektropeitsche mehrere Gegner und löscht rote Schüsse in Reichweite. Sammle dort den Luftkern direkt ein, um den Luftsprung zu lernen. Der obere Gang gibt den Dash frei. Die Galerie birgt den Wirbel. Ein Dash-Siegel führt zum Sucher. Tippe auf den Waffennamen, um zwischen freigeschalteten Waffen zu wechseln.
 - **Hilfe** Kurze Hinweise erscheinen beim ersten Besuch eines Raums. Der Puls zielt automatisch.
 - **Diagnose und FPS** Öffne die Einstellungen und aktiviere Debug-Konsole oder FPS-Anzeige. In der Diagnosekonsole zeigt `help` die Befehle `status`, `position`, `actors`, `room`, `fps` und `clear`. Die Abfragen lesen lokale Spielwerte.
 - **Spielstände** Low Signal, Kampagne und Black Tide haben getrennte Fortsetzungen. Ein neuer Lauf überschreibt nur den Spielstand des gewählten Modus.

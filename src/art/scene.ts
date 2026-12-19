@@ -6,8 +6,10 @@ import { drawTide } from './tide'
 import { raceSeconds } from '../expedition'
 import { doorAt, isLow, lowAbilities, lowDoorOpen } from '../low'
 import { doors, roomName } from '../lowWorld'
+import { lassoTarget } from '../lowArms'
 import { clock } from '../progression'
 import { hero, foe, enemyWarning } from './actors'
+import { drawLassoTarget, drawTool } from './tools'
 import { gate, loot, platform, spikes } from './tiles'
 import atlas from './worlds.webp'
 import { audio } from '../audio'
@@ -18,7 +20,7 @@ back.src = atlas
 const mint = '#45ffe1',
   gold = '#ffdf61',
   pink = '#ff556a'
-const englishArms: Partial<Record<number, string>> = { 0: 'Pulse', 5: 'Whorl', 6: 'Seeker' }
+const englishArms: Partial<Record<number, string>> = { 0: 'Pulse', 5: 'Whorl', 6: 'Seeker', 7: 'Lasso', 8: 'Whip' }
 type Ctx = CanvasRenderingContext2D
 function glow(c: Ctx, x: number, y: number, r: number, color: string) {
   const fill = c.createRadialGradient(x, y, 0, x, y, r)
@@ -61,6 +63,7 @@ export class Scene {
   private low: boolean
   private tutorial: boolean
   private learned = 0
+  private toolTip = 0
   private lastHp = -1
   private prevTip = ''
   constructor(
@@ -116,6 +119,16 @@ export class Scene {
     const text = (de: string, en: string) => this.en ? en : de
     if (g.end) return ''
     const abilities = lowAbilities(r)
+    if (this.toolTip > 0 && this.tutorial) {
+      const lasso = r.stage === 13
+      const name = lasso ? 'Lasso' : text('Peitsche', 'Whip')
+      if (this.toolTip > 4) return name + (lasso
+        ? text(' · Holt entfernte Funde heran', ' · Pulls in distant pickups')
+        : text(' · Trifft Gegner und rote Schüsse', ' · Hits foes and red shots'))
+      return name + (touch
+        ? text(' · Waffe antippen · Angriff halten', ' · Tap weapon · Hold attack')
+        : text(' · Q wechselt · J angreifen', ' · Q switches · J attacks'))
+    }
     const here = doorAt(g)
     if (here && (!here.dashSeal || abilities.dash)) {
       if (here.dashSeal && !r.low?.seal) return text('Im Sprung durch das Siegel dashen', 'Air dash to break the seal')
@@ -169,7 +182,8 @@ export class Scene {
     if (this.boost.textContent !== power) this.boost.textContent = power
     const touch = matchMedia('(any-pointer:coarse)').matches
     const gun = arms[r.weapon]
-    const gunName = (this.en && this.low ? englishArms[r.weapon] : undefined) ?? gun.name
+    const lowArm = this.en ? englishArms[r.weapon] : r.weapon === 7 ? 'Lasso' : r.weapon === 8 ? 'Peitsche' : undefined
+    const gunName = (this.low ? lowArm : undefined) ?? gun.name
     if (this.weapon.textContent !== gunName) {
       this.weapon.textContent = gunName
       this.weapon.style.color = gun.color
@@ -181,7 +195,8 @@ export class Scene {
       const abilities = lowAbilities(r)
       this.charge.parentElement!.hidden = !abilities.dash
       this.weapon.hidden = !abilities.pulse
-      this.weapon.disabled = !abilities.whorl && !abilities.seeker
+      this.weapon.disabled = !abilities.lasso && !abilities.whip && !abilities.whorl && !abilities.seeker
+      this.weapon.dataset.tool = r.weapon === 7 ? 'lasso' : r.weapon === 8 ? 'whip' : ''
       tip = this.lowTip(touch)
     } else if (g.vault)
       tip =
@@ -224,10 +239,14 @@ export class Scene {
       t = g.time
     const artTime = reduced && this.low ? 0 : t
     this.learned = Math.max(0, this.learned - delta)
+    this.toolTip = Math.max(0, this.toolTip - delta)
     for (const event of g.events) {
       if (event.sound !== 'spark' && !(event.sound === 'jump' && event.dy === 1)) audio.play(event.sound)
       this.fx.push({ ...event, age: 0 })
-      if (this.low && event.sound === 'upgrade') this.learned = 4
+      if (this.low && event.sound === 'upgrade') {
+        if (event.dx === 7 || event.dx === 8) this.toolTip = 7
+        else this.learned = 4
+      }
       if (event.sound === 'hurt' || event.sound === 'fall') {
         this.shake = 3
         this.red = 0.34
@@ -275,6 +294,10 @@ export class Scene {
     }
     for (const o of m.pickups)
       if (o.x >= cam - 13 && o.x < cam + 494) loot(c, o.kind, o.x, o.y, artTime + o.x * 0.02)
+    if (this.low && g.run.weapon === 7 && !g.tool && !g.end) {
+      const target = lassoTarget(g)
+      if (target) drawLassoTarget(c, target)
+    }
     for (const s of m.signs)
       if (s.x > cam + 30 && s.x < cam + 450 && Math.abs(p.x - s.x) > 44) label(c, s.text, s.x, s.y, mint)
     for (const e of g.enemies) {
@@ -398,21 +421,25 @@ export class Scene {
     }
     if (g.shield) circle(c, p.x, p.y - 12, 19, mint)
     if (g.fury > 0) glow(c, p.x, p.y - 12, 22, mint)
+    const tool = this.low && g.tool
+    if (tool) drawTool(c, p, tool, reduced)
     if (p.inv > 0 && p.dash <= 0 && !reduced && !(this.low && g.run.stage === 12 && t < 1))
       c.globalAlpha = 0.56 + 0.3 * Math.cos(t * 33)
-    const pose = p.wall
-      ? 'climb'
-      : p.dash > 0
-        ? 'dash'
-        : p.ground < 0
-          ? p.vy < 0
-            ? 'up'
-            : 'fall'
-          : Math.abs(p.vx) > 5
-            ? 'run'
-            : p.fired > 0
-              ? 'fire'
-              : 'idle'
+    const pose = tool
+      ? 'fire'
+      : p.wall
+        ? 'climb'
+        : p.dash > 0
+          ? 'dash'
+          : p.ground < 0
+            ? p.vy < 0
+              ? 'up'
+              : 'fall'
+            : Math.abs(p.vx) > 5
+              ? 'run'
+              : p.fired > 0
+                ? 'fire'
+                : 'idle'
     hero(c, Math.round(p.x), Math.round(p.y), p.face, pose, artTime, p.inv > 1.32 && !(reduced && this.low))
     c.globalAlpha = 1
     this.fx = this.fx.filter((f) => {

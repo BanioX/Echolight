@@ -1,5 +1,6 @@
 import { trialIds } from './expedition'
 import type { World } from './game'
+import { allowedLowWeapons } from './low'
 const key = 'echolight.arcade.v2'
 function fresh() {
   return {
@@ -54,7 +55,7 @@ function readLow(value: unknown): World | null {
     !Number.isSafeInteger(r.seed) || !Number.isFinite(r.hp) ||
     !Number.isSafeInteger(r.max) || r.max < 1 || r.hp > r.max ||
     !Number.isFinite(r.elapsed) || r.elapsed < 0 ||
-    ![0, 5, 6].includes(r.weapon) || !Array.isArray(r.mods) ||
+    !allowedLowWeapons(r).includes(r.weapon) || !Array.isArray(r.mods) ||
     !((g.end === '' && r.hp > 0) || g.end === 'dead' || (g.end === 'clear' && r.stage === 19)) ||
     g.vault || !g.map || !Number.isFinite(g.map.width) ||
     !Array.isArray(g.map.platforms) || !g.map.platforms.length ||
