@@ -86,6 +86,8 @@ npm run check:offline
 npm run check:ui
 ```
 
+Mit `npm run balance` vergleichst du 160 automatisierte Läufe. Die Tabelle zeigt Siege, Bestzeiten und Niederlagen je Abschnitt. Mit `npm run balance -- 5` reduzierst du den Test auf fünf Karten je Kombination. Die Ergebnisse beschreiben die feste Strategie des Testspielers.
+
 Der UI-Test braucht Python 3, Playwright für Python und Chromium im Suchpfad oder als Umgebungsvariable `CHROMIUM`. Installiere die Python-Bindings bei Bedarf mit `python -m pip install playwright`. Mit `TIDE=1` werden nur Titel und Black Tide aufgenommen. Mit `CAPTURE=1` werden die Aufnahmen in `docs/img` aktualisiert. Der Offline-Test prüft den Service Worker in einer simulierten Cache-Umgebung. Der Browsertest startet die PWA anschließend mit deaktiviertem Netzwerk erneut und setzt die Expedition fort.
 
 - `src/game.ts` berechnet Physik und Kämpfe mit 120 Schritten pro Sekunde. `src/terrain.ts` und `src/depths.ts` definieren Wege, Kammern, Waffenbeschreibungen und Funksprüche.
