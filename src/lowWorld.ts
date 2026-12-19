@@ -49,8 +49,11 @@ export function lowTerrain(stage: number, seed: number): Terrain {
     shelf(866, 124, 98)
     shelf(1032, 92, 108)
     shelf(1274, 148, 90)
+    // Two small steps above the main ledges lead to a drop back onto the route.
+    shelf(606, 97, 54)
+    shelf(684, 68, 62)
     enemy(1100, 80, 'pod', true)
-    t.pickups.push({ x: 1086, y: 74, kind: 'heart' })
+    t.pickups.push({ x: 1086, y: 74, kind: 'heart' }, { x: 715, y: 50, kind: 'gem' })
   } else if (stage === 14) {
     t.width = 1500
     shelf(112, 190, 104)
@@ -88,15 +91,21 @@ export function lowTerrain(stage: number, seed: number): Terrain {
     shelf(1060, 162, 114)
     shelf(1270, 126, 108)
     shelf(1460, 158, 100)
+    // A broad dash over the lower gallery ends on a narrow landing.
+    shelf(582, 87, 54)
+    shelf(776, 88, 62)
     enemy(1530, 211, 'sentry', true)
     t.enemies.push({ x: 292, y: 125, kind: 'chime' }, { x: 686, y: 141, kind: 'eel' }, { x: 1098, y: 151, kind: 'chime' })
-    t.pickups.push({ x: 1508, y: 140, kind: 'heart' })
+    t.pickups.push({ x: 1508, y: 140, kind: 'heart' }, { x: 807, y: 70, kind: 'shell' })
   } else if (stage === 17) {
     t.width = 620
     shelf(132, 190, 104)
     shelf(300, 156, 112)
     shelf(474, 190, 92)
-    t.pickups.push({ x: 356, y: 138, kind: 'gem' })
+    // Climb back toward the entrance and drop to the door from above.
+    shelf(238, 124, 58)
+    shelf(134, 95, 66)
+    t.pickups.push({ x: 356, y: 138, kind: 'gem' }, { x: 167, y: 77, kind: 'shell' })
   } else if (stage === 18) {
     t.width = 1100
     shelf(84, 184, 96)

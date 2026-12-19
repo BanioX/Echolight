@@ -50,6 +50,21 @@ describe('Low Signal world map', () => {
     expect(doors(12).find((d) => d.to === 17)).toMatchObject({ needs: 15, dashSeal: true })
   })
 
+  it('adds high-route rewards after the existing saved pickup indices', () => {
+    const tower = lowTerrain(13, 0)
+    const gallery = lowTerrain(16, 0)
+    const hideaway = lowTerrain(17, 0)
+    expect(tower.pickups[0]).toEqual({ x: 1086, y: 74, kind: 'heart' })
+    expect(gallery.pickups[0]).toEqual({ x: 1508, y: 140, kind: 'heart' })
+    expect(hideaway.pickups[0]).toEqual({ x: 356, y: 138, kind: 'gem' })
+    for (const [terrain, kind] of [[tower, 'gem'], [gallery, 'shell'], [hideaway, 'shell']] as const) {
+      const reward = terrain.pickups[1]
+      expect(reward.kind).toBe(kind)
+      expect(reward.y).toBeLessThan(80)
+      expect(supported(terrain, reward.x, reward.y + 18)).toBe(true)
+    }
+  })
+
   it('provides short room dialogue and contextual bilingual objectives', () => {
     for (const id of rooms) {
       expect(roomName(id, false).length).toBeGreaterThan(0)
