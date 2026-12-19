@@ -12,7 +12,7 @@ Vor der ersten Änderung an einem Spielsystem legt die Leitung für jedes Teammi
 
 Black Tide 2.2 auf Basis von `e15b191` ist die Referenz für Pixelart, Figur, Licht, Klang und Bewegung. Der Einstieg von Low Signal hat eine eigene Dramaturgie. LUX hört Ivas Ruf am Kai. Auf sicherem Boden reichen Laufen und ein Sprung. Erst im Turm bekommt der Spieler den Puls. Jede spätere Fähigkeit öffnet eine Stelle, die der Spieler bereits gesehen haben kann. Der Hüter an der dritten Glocke gehört zur Geschichte des Notaufzugs. Er tritt erst am Ende auf. Das Spiel erklärt die Sturmsperre vor dem Kampf.
 
-Für weitere Kapitel gilt der Rhythmus **beobachten, gefahrlos üben, kombinieren, wiedererkennen**. Erzähle mit kurzen Funksprüchen und der Umgebung. Eine neue Mechanik braucht einen Verwendungszweck in der Welt und einen verständlichen Hinweis im Spiel. Kein Hangar, kein Shop, keine zufällige Auswahl von Upgrades in der Geschichte. Die alten Systeme bleiben im deutschsprachigen Archiv erreichbar.
+Für weitere Kapitel gilt der Rhythmus **beobachten, gefahrlos üben, kombinieren, wiedererkennen**. Erzähle mit kurzen Funksprüchen und der Umgebung. Eine neue Mechanik braucht einen Verwendungszweck in der Welt und einen verständlichen Hinweis im Spiel. Die Geschichte verzichtet auf einen Hangar. Chips, Werkstatt und zufällige Modulauswahl gehören zum deutschsprachigen Archiv. Die Echo-Prüfung in Low Signal vergibt einmalig einen Schild.
 
 ## Weg durch den Code
 

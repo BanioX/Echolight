@@ -1202,7 +1202,6 @@ canvas {
   flex: 0 0 22px;
   margin-inline: 0;
 }
-.low-viewport .money,
 .low-viewport .charge[hidden],
 .low-viewport .charge.hidden,
 .low-viewport .arm[hidden],

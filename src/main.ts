@@ -455,7 +455,7 @@ function mount(g: World, radio = true) {
  <div class="hud">
   <section class="health"><div class="hearts"></div><div class="charge"><i></i></div><span class="boost"></span></section>
   <section class="where"><strong></strong><div class="progress"><i></i></div></section>
-  <section class="money">${icon('gold')}<b></b></section>
+  ${low ? '' : `<section class="money">${icon('gold')}<b></b></section>`}
   ${square('pause', 'pause', 'Pause')}
  </div>
  <button data-act="swap" aria-label="${low ? tr('Waffe wechseln', 'Switch weapon') : 'Waffe wechseln'}" class="arm"></button>

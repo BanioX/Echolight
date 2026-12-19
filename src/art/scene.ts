@@ -54,7 +54,7 @@ export class Scene {
   private hearts: HTMLElement
   private charge: HTMLElement
   private bar: HTMLElement
-  private coins: HTMLElement
+  private coins: HTMLElement | null
   private tip: HTMLElement
   private weapon: HTMLButtonElement
   private boost: HTMLElement
@@ -85,7 +85,7 @@ export class Scene {
     this.hearts = root.querySelector('.hearts')!
     this.charge = root.querySelector('.charge i')!
     this.bar = root.querySelector('.progress i')!
-    this.coins = root.querySelector('.money b')!
+    this.coins = root.querySelector('.money b')
     this.tip = root.querySelector('.tip')!
     this.boost = root.querySelector('.boost')!
     this.setLanguage(en)
@@ -155,7 +155,7 @@ export class Scene {
     const e = enemies.find((e) => e.boss)
     this.bar.style.transform =
       'scaleX(' + (boss ? (e ? Math.max(0, e.hp / e.max) : 0) : Math.min(1, p.x / (map.width - 42))) + ')'
-    if (this.coins.textContent !== String(r.coins)) this.coins.textContent = String(r.coins)
+    if (this.coins && this.coins.textContent !== String(r.coins)) this.coins.textContent = String(r.coins)
     const power =
       r.trial === 'race'
         ? clock(Math.max(0, Math.ceil(raceSeconds - r.elapsed)))

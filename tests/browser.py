@@ -320,6 +320,7 @@ def test_low(url):
     title = page.locator('.low-viewport .where strong')
     viewport = page.locator('.low-viewport')
     expect(title).to_have_text('Mondkai')
+    expect(viewport.locator('.money')).to_have_count(0)
     expect(viewport).to_have_attribute('data-tutorial', 'on')
     expect(page.locator('.low-radio')).to_contain_text('bist du da?', ignore_case=True)
     expect(viewport.locator('.tip')).to_contain_text('Laufen')
@@ -420,11 +421,12 @@ def test_low(url):
     load(low['trial'], 'lowActive')
     expect(title).to_have_text('Echo Trial')
     page.keyboard.down('j')
-    expect(page.locator('.hud .money b')).to_have_text('7')
+    expect(viewport.locator('.boost')).to_have_text('SHIELD')
     page.keyboard.up('j')
     click('pause')
     reward = state()['lowActive']
     assert reward['run']['low']['shield'] and reward['shield']
+    assert reward['run']['coins'] == 0
     recorded = reward['run']['low']['rooms']['18']['defeated']
     assert len(recorded) == 1
     exit_door = low['trialExit']
@@ -453,11 +455,11 @@ def test_low(url):
     page.keyboard.down('j')
     expect(page.locator('dialog h2')).to_have_text('The third strike')
     page.keyboard.up('j')
-    assert state()['lowCompleted'] and state()['lowActive']['run']['coins'] == 20
+    assert state()['lowCompleted'] and state()['lowActive']['run']['coins'] == 0
     page.reload()
     click('low-continue')
     expect(page.locator('dialog h2')).to_have_text('The third strike')
-    assert state()['lowActive']['run']['coins'] == 20
+    assert state()['lowActive']['run']['coins'] == 0
     click('low-finish')
     expect(action('low-continue')).to_be_visible()
     assert state()['lowActive']['run']['low']['complete']
@@ -469,15 +471,17 @@ def test_low(url):
     click('home')
     result = state()
     assert result['lowCompleted'] and result['lowActive']['run']['low']['complete']
-    assert result['lowActive']['run']['coins'] == 20
+    assert result['lowActive']['run']['coins'] == 0
     assert all(result[key] == original[key] for key in ('active', 'tideActive', 'money', 'attempts', 'tideAttempts'))
     archive('play')
     expect(page.locator('.where strong')).to_have_text('01 · Mondkai')
+    expect(page.locator('.hud .money b')).to_have_text(str(campaign['run']['coins']))
     click('pause')
     click('home')
     archive('tide')
     click('continue-tide')
     expect(page.locator('.where strong')).to_contain_text('Sturmdeich')
+    expect(page.locator('.hud .money b')).to_have_text(str(tide['run']['coins']))
     print('German and English starts, tutorials, diagnostics, legacy slots, death, rewards and ending passed.')
 
 

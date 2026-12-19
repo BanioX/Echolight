@@ -4,7 +4,7 @@ LUX kehrt zum Mondkai zurück, als ein altes Klopfzeichen aus den Rohren dringt.
 
 ![Echolight Low Signal am Mondkai](docs/img/LowSignal-Titel.png)
 
-**Version 3.0 · Low Signal** ist ein ruhiges Story-Metroidvania am nächtlichen Meer. Erkunde acht verbundene Räume, lerne neue Bewegungen schrittweise und kehre mit ihnen an bekannte Orte zurück. LUX’ Puls zielt automatisch. Waffen schaltest du im Verlauf frei und wechselst sie selbst. Es gibt keine Auswahlrunde nach einem Tor und keinen Shop. Eine optionale Echo-Prüfung belohnt den Sieg über einen Elite-Hüter mit Schutz. Nach dem Finale kannst du die Räume weiter erkunden.
+**Version 3.0 · Low Signal** ist ein ruhiges Story-Metroidvania am nächtlichen Meer. Erkunde acht verbundene Räume, lerne neue Bewegungen schrittweise und kehre mit ihnen an bekannte Orte zurück. LUX’ Puls zielt automatisch. Waffen schaltest du im Verlauf frei und wechselst sie selbst. Chips, Werkstatt und die Modulauswahl am Tor gehören zum Archiv. Eine optionale Echo-Prüfung belohnt den Sieg über einen Elite-Hüter mit Schutz. Nach dem Finale kannst du die Räume weiter erkunden.
 
 ![Erste Bewegung und Tutorial](docs/img/LowSignal-Tutorial.png)
 
