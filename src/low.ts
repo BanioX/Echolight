@@ -113,7 +113,10 @@ export function retryLow(g: World): World {
   g.run.hp = g.run.max
   const room = lowRoom(g.run)
   room.shieldSpent = false
-  if (g.run.stage === 23) room.relays = []
+  if (g.run.stage === 23) {
+    room.relays = []
+    room.coils = []
+  }
   return enterLow(g.run)
 }
 

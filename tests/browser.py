@@ -356,8 +356,9 @@ def test_low(url):
 
     click('pause')
     click('low-help')
-    expect(page.locator('dialog')).to_contain_text('Lasso pulls in nearby pickups')
-    expect(page.locator('dialog')).to_contain_text('Whip can hit several enemies')
+    expect(page.locator('dialog')).to_contain_text('Lasso pulls pickups, plugs, signal bells and foes')
+    expect(page.locator('dialog')).to_contain_text('Whip hits several foes with chain sparks')
+    expect(page.locator('dialog')).to_contain_text('Arc pierces foes and rings signal bells')
     click('close')
     click('settings')
     for key in ('fps', 'debug'):

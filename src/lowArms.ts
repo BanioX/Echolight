@@ -1,5 +1,6 @@
 import type { Enemy, Point, Shot, World } from './game'
 import type { Terrain } from './terrain'
+import { plugPulled, relayLit } from './lowMechanics'
 
 export const whorl = {
   name: 'Wirbel',
@@ -24,7 +25,7 @@ export const seeker = {
 export const lasso = {
   name: 'Magnetlasso',
   color: '#5dffc7',
-  detail: 'Zieht den nächsten verfügbaren Fund zu LUX.',
+  detail: 'Zieht Funde, Zugstecker und Gegner heran oder schwingt zu Zugankern.',
   sound: 'boomerang',
   speed: 880,
   power: 0,
@@ -36,7 +37,7 @@ export const lasso = {
 export const whip = {
   name: 'Elektropeitsche',
   color: '#ffaf80',
-  detail: 'Trifft mehrere Gegner vor LUX und löscht feindliche Schüsse.',
+  detail: 'Peitscht Gegner mit Kettenfunken, löscht Schüsse und lädt Stromspulen.',
   sound: 'lance',
   speed: 0,
   power: 4,
@@ -48,6 +49,13 @@ export const whip = {
 
 export type Pickup = Terrain['pickups'][number]
 export type ToolEffect = Point & { kind: 'lasso' | 'whip'; life: number }
+export type LassoAction = Point & {
+  kind: 'pickup' | 'plug' | 'hook' | 'relay' | 'enemy'
+  color: string
+  pickup?: Pickup
+  id?: number
+  enemy?: Enemy
+}
 
 export function canCollect(g: World, pickup: Pickup) {
   return !(pickup.kind === 'heart' && g.run.hp >= g.run.max) && !(pickup.kind === 'shell' && g.shield)
@@ -65,6 +73,46 @@ export function lassoTarget(g: World) {
     range = distance
   }
   return target
+}
+
+export function lassoAction(g: World): LassoAction | undefined {
+  const p = g.player
+  const oy = p.y - 12
+  let best: LassoAction | undefined
+  let bestDist: number = lasso.range
+  const pick = (candidate: LassoAction) => {
+    const distance = Math.hypot(candidate.x - p.x, candidate.y - oy)
+    if (distance > bestDist || (best && distance === bestDist)) return
+    best = candidate
+    bestDist = distance
+  }
+  for (const pickup of g.map.pickups) {
+    if (pickup.kind === 'air' || !canCollect(g, pickup)) continue
+    pick({ kind: 'pickup', x: pickup.x, y: pickup.y, color: lasso.color, pickup })
+  }
+  g.map.plugs?.forEach((plug, id) => {
+    if (!plugPulled(g, id)) pick({ kind: 'plug', x: plug.x, y: plug.y - 10, color: '#ffdf61', id })
+  })
+  g.map.hooks?.forEach((hook, id) => {
+    const distance = Math.hypot(hook.x - p.x, hook.y - oy)
+    if (distance > 28) pick({ kind: 'hook', x: hook.x, y: hook.y, color: '#8ef6ff', id })
+  })
+  g.map.relays?.forEach((relay, id) => {
+    if (!relayLit(g, id)) pick({ kind: 'relay', x: relay.x, y: relay.y, color: '#ffdf61', id })
+  })
+  if (best) return best
+
+  let foe: Enemy | undefined
+  let foeDist: number = lasso.range
+  for (const e of g.enemies) {
+    if (e.hp <= 0) continue
+    const distance = Math.hypot(e.x - p.x, e.y - oy)
+    if (distance > foeDist || (foe && distance === foeDist)) continue
+    foe = e
+    foeDist = distance
+  }
+  if (foe) return { kind: 'enemy', x: foe.x, y: foe.y, color: '#ffaf80', enemy: foe }
+  return undefined
 }
 
 export function inWhipSweep(origin: Point, face: number, target: Point, padding = 0) {

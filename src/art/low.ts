@@ -593,6 +593,84 @@ export function drawVent(c: Ink, x: number, y: number, w: number, h: number, act
   c.restore()
 }
 
+export function drawPlug(c: Ink, x: number, y: number, pulled: boolean, t: number, reduced: boolean) {
+  c.save()
+  c.translate(round(x), round(y))
+  const bob = reduced || pulled ? 0 : round(sin(t * 5) * 1.4)
+  // Riveted floor socket base sitting flush on the platform.
+  box(c, ink, -10, -5, 20, 6)
+  box(c, '#464d62', -9, -4, 18, 4)
+  box(c, '#7c869c', -8, -4, 16, 1)
+  box(c, pulled ? '#3f8c86' : '#d6a468', -5, -3, 10, 2)
+  if (pulled) {
+    light(c, 0, -5, 12, '#49ffe138')
+    box(c, '#49ffe1', -2, -6, 4, 2)
+    c.restore()
+    return
+  }
+  light(c, 0, -14 + bob, 16, '#ffdf6152')
+  // Coiled brass-and-gold cable rising into the pull handle ring.
+  box(c, ink, -3, -12 + bob, 6, 8)
+  box(c, '#b36b4a', -2, -11 + bob, 4, 6)
+  box(c, '#f0be73', -1, -11 + bob, 2, 6)
+  // Pull-ring handle.
+  oval(c, ink, 0, -16 + bob, 6)
+  oval(c, '#ffdf61', 0, -16 + bob, 5)
+  oval(c, ink, 0, -16 + bob, 3)
+  oval(c, '#1c243b', 0, -16 + bob, 2)
+  box(c, '#fffbe6', -3, -19 + bob, 3, 1)
+  c.restore()
+}
+
+export function drawHook(c: Ink, x: number, y: number, t: number, reduced: boolean) {
+  c.save()
+  c.translate(round(x), round(y))
+  const glintOn = reduced || sin(t * 4.5 + x * 0.1) > 0.25
+  light(c, 0, 0, 18, '#8ef6ff40')
+  // Short suspension stem and rivet clamp.
+  line(c, ink, 0, -18, 0, -7, 2)
+  line(c, '#60748a', 0, -18, 0, -7, 1)
+  box(c, ink, -4, -19, 8, 5)
+  box(c, '#8d6c5a', -3, -18, 6, 3)
+  box(c, '#d7ad78', -2, -18, 3, 1)
+  // Hollow cyan grapple ring.
+  oval(c, ink, 0, 0, 8)
+  oval(c, '#5dffc7', 0, 0, 7)
+  oval(c, ink, 0, 0, 4)
+  oval(c, '#122238', 0, 0, 3)
+  box(c, glintOn ? '#ffffff' : '#9cf8ff', -4, -5, 4, 1)
+  c.restore()
+}
+
+export function drawCoil(c: Ink, x: number, y: number, charged: boolean, t: number, reduced: boolean) {
+  c.save()
+  c.translate(round(x), round(y))
+  const glow = charged ? '#8ef6ff' : '#ffaf80'
+  light(c, 0, -21, charged ? 24 : 18, charged ? '#8ef6ff5c' : '#ffaf8048')
+  // Pedestal base.
+  box(c, ink, -9, -5, 18, 6)
+  box(c, '#3e475e', -8, -4, 16, 4)
+  box(c, '#7d88a2', -7, -4, 14, 1)
+  // Column and ceramic insulator discs.
+  box(c, ink, -4, -21, 8, 17)
+  box(c, '#59424b', -3, -20, 6, 15)
+  box(c, '#a87d68', -2, -20, 2, 15)
+  for (const ry of [-9, -13, -17]) {
+    box(c, ink, -7, ry - 1, 14, 3)
+    box(c, '#87665c', -6, ry, 12, 1)
+    box(c, charged ? '#b5ffff' : '#f0b880', -4, ry, 4, 1)
+  }
+  // Glowing capacitor bulb.
+  oval(c, ink, 0, -23, 6)
+  oval(c, glow, 0, -23, 5)
+  oval(c, '#fffdf2', -1, -24, 2)
+  if (!reduced && (charged || sin(t * 9) > 0.3)) {
+    box(c, '#ffffff', -8, -26, 3, 1)
+    box(c, '#ffffff', 6, -21, 3, 1)
+  }
+  c.restore()
+}
+
 export function lowDoor(c: Ink, x: number, y: number, open: boolean, secretDoor: boolean, sealed: boolean, near: boolean, finished: boolean) {
   c.save()
   c.translate(round(x), round(y))

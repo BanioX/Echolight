@@ -1,5 +1,8 @@
 export type Relay = { x: number; y: number }
 export type Vent = { x: number; y: number; w: number; h: number; period: number; active: number; phase?: number }
+export type Plug = { x: number; y: number; reward: 'heart' | 'shell' | 'gem' }
+export type Hook = { x: number; y: number }
+export type Coil = { x: number; y: number }
 export type Terrain = {
   width: number
   platforms: { x: number; y: number; w: number; h: number }[]
@@ -29,6 +32,9 @@ export type Terrain = {
   signs: { x: number; y: number; text: string }[]
   relays?: Relay[]
   vents?: Vent[]
+  plugs?: Plug[]
+  hooks?: Hook[]
+  coils?: Coil[]
 }
 
 // Main paths and balconies use [left edge, top, width]. Ground encounters and

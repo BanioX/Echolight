@@ -297,6 +297,8 @@ describe('Low Signal deep wing expansion', () => {
       arena.run.weapon = 9
       arena.end = 'clear'
       lowRoom(arena.run).relays = [0, 1]
+      lowRoom(arena.run).plugs = [0]
+      lowRoom(arena.run).coils = [0]
       save.lowActive = arena
       save.lowTutorials = (1 << 11) | 1
       expect(write(save)).toBe(true)
@@ -307,5 +309,96 @@ describe('Low Signal deep wing expansion', () => {
       Object.defineProperty(globalThis, 'localStorage', { value: originalStorage, configurable: true })
       Object.defineProperty(globalThis, 'matchMedia', { value: originalMatch, configurable: true })
     }
+  })
+
+  it('pulls plugs, zips to hooks, rings bells and yanks foes with the Magnetic Lasso', () => {
+    // Pull-plug yields reward once and persists across reload
+    const g = setup(13, [12, 13])
+    g.enemies = []
+    g.map.pickups = []
+    g.run.weapon = 7
+    const plug = g.map.plugs![0]
+    place(g, plug.x - 50, plug.y)
+    step(g, { fire: true })
+    expect(lowRoom(g.run).plugs).toEqual([0])
+    expect(g.fury).toBeGreaterThanOrEqual(4.9)
+    const scoreAfterPlug = g.run.score
+    expect(scoreAfterPlug).toBe(100)
+    const reloaded: World = JSON.parse(JSON.stringify(g))
+    reloaded.player.cool = 0
+    step(reloaded, { fire: true })
+    expect(reloaded.run.score).toBe(scoreAfterPlug)
+
+    // Grapple hook zips LUX upward and refreshes air jump and dash
+    const hookRoom = setup(20, [12, 13, 14, 15, 16, 20])
+    hookRoom.enemies = []
+    hookRoom.map.pickups = []
+    hookRoom.map.plugs = []
+    hookRoom.map.relays = []
+    hookRoom.run.weapon = 7
+    const hook = hookRoom.map.hooks![0]
+    place(hookRoom, 700, 222)
+    hookRoom.player.air = 0
+    hookRoom.player.ready = 0.6
+    step(hookRoom, { fire: true })
+    expect(hookRoom.player.ground).toBe(-1)
+    expect(hookRoom.player.vy).toBeLessThan(-200)
+    expect(hookRoom.player.air).toBe(1)
+    expect(hookRoom.player.ready).toBeLessThanOrEqual(0)
+
+    // Lasso rings an unlit signal bell
+    const bellRoom = setup(20, [12, 13, 14, 15, 16, 20])
+    bellRoom.enemies = []
+    bellRoom.map.pickups = []
+    bellRoom.map.plugs = []
+    bellRoom.map.hooks = []
+    bellRoom.run.weapon = 7
+    const relay = bellRoom.map.relays![0]
+    place(bellRoom, relay.x - 80, 222)
+    step(bellRoom, { fire: true })
+    expect(lowRoom(bellRoom.run).relays).toEqual([0])
+
+    // Lasso yanks a normal enemy toward LUX and interrupts charge
+    const yankRoom = setup(14, [12, 13, 14])
+    yankRoom.map.pickups = []
+    yankRoom.map.plugs = []
+    yankRoom.map.hooks = []
+    yankRoom.run.weapon = 7
+    const foe = yankRoom.enemies.find((e) => e.kind === 'eel')!
+    yankRoom.enemies = [foe]
+    Object.assign(foe, { x: yankRoom.player.x + 100, y: yankRoom.player.y - 12, ox: yankRoom.player.x + 100, oy: yankRoom.player.y - 12, charge: 0.7 })
+    step(yankRoom, { fire: true })
+    expect(foe.vx).toBeLessThan(-100)
+    expect(foe.charge).toBe(0)
+    expect(foe.stun).toBeGreaterThan(0)
+  })
+
+  it('discharges storm coils, chains whip sparks between foes and grants midair hang-time', () => {
+    const g = setup(14, [12, 13, 14])
+    g.run.weapon = 8
+    const coil = g.map.coils![0]
+    const target = { ...g.enemies[0], id: 20, x: coil.x + 40, y: coil.y - 16, ox: coil.x + 40, oy: coil.y - 16, hp: 12, max: 12, boss: false, elite: false, cool: 5 }
+    const chained = { ...target, id: 21, x: coil.x + 95, y: coil.y - 16, ox: coil.x + 95, oy: coil.y - 16, hp: 12, max: 12 }
+    g.enemies = [target, chained]
+    g.shots = [{ x: coil.x + 50, y: coil.y - 16, vx: 0, vy: 0, life: 2, hostile: true, echo: false, power: 1 }]
+    place(g, coil.x - 42, coil.y)
+    g.player.y = coil.y - 18
+    g.player.ground = -1
+    g.player.vy = 40
+    g.player.face = 1
+    tick(g, { ...idle, fire: true })
+    expect(lowRoom(g.run).coils).toEqual([0])
+    expect(g.shots).toHaveLength(0)
+    expect(g.fury).toBeGreaterThanOrEqual(3.4)
+    expect(target.hp).toBeLessThan(target.max - 5)
+    expect(chained.hp).toBeLessThan(chained.max)
+    expect(g.player.vy).toBeLessThanOrEqual(-135)
+
+    // Boss room coil resets on retry
+    const arena = setup(23, [12, 13, 14, 15, 16, 20, 21, 22, 23])
+    lowRoom(arena.run).coils = [0]
+    arena.end = 'dead'
+    const retried = retryLow(arena)
+    expect(lowRoom(retried.run).coils).toEqual([])
   })
 })

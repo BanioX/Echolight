@@ -1,13 +1,13 @@
 import { type World, type Effect, gateOpen, dashTime, clamp } from '../game'
 import { gallery, drawRoutes } from './vault'
 import { arms, recordings, atHatch, hasHatch, hatchX, recovered } from '../depths'
-import { drawLow, drawRelay, drawVent, lowDoor } from './low'
+import { drawCoil, drawHook, drawLow, drawPlug, drawRelay, drawVent, lowDoor } from './low'
 import { drawTide } from './tide'
 import { raceSeconds } from '../expedition'
 import { doorAt, isLow, lowAbilities, lowDoorOpen } from '../low'
 import { doors, roomName } from '../lowWorld'
-import { lassoTarget } from '../lowArms'
-import { relayLit, ventCycle } from '../lowMechanics'
+import { lassoAction } from '../lowArms'
+import { coilCharged, plugPulled, relayLit, ventCycle } from '../lowMechanics'
 import { clock } from '../progression'
 import { hero, foe, enemyWarning } from './actors'
 import { drawLassoTarget, drawTool } from './tools'
@@ -126,10 +126,10 @@ export class Scene {
       const isArc = r.stage === 21
       const name = isLasso ? 'Lasso' : isArc ? text('Schallbogen', 'Arc') : text('Peitsche', 'Whip')
       if (this.toolTip > 4) return name + (isLasso
-        ? text(' · Holt entfernte Funde heran', ' · Pulls in distant pickups')
+        ? text(' · Zieht Funde, Stecker, Glocken & Gegner', ' · Pulls pickups, plugs, bells & foes')
         : isArc
           ? text(' · Durchdringt Gegner und schlägt Glocken an', ' · Pierces foes and rings signal bells')
-          : text(' · Trifft Gegner und rote Schüsse', ' · Hits foes and red shots'))
+          : text(' · Kettenfunken, Schüsse & Stromspulen', ' · Chain sparks, shots & storm coils'))
       return name + (touch
         ? text(' · Waffe antippen · Angriff halten', ' · Tap weapon · Hold attack')
         : text(' · Q wechselt · J angreifen', ' · Q switches · J attacks'))
@@ -148,8 +148,14 @@ export class Scene {
       if (here.guardian) return text('Verriegelt · Besiege den Hüter', 'Locked · Defeat the keeper')
       return text('Verriegelt', 'Locked')
     }
+    if (g.map.plugs?.some((plug, id) => !plugPulled(g, id) && Math.hypot(plug.x - p.x, plug.y - p.y) < 72)) {
+      return text('Magnetlasso · Zugstecker herausziehen', 'Lasso · Pull the floor plug')
+    }
+    if (g.map.coils?.some((coil, id) => !coilCharged(g, id) && Math.hypot(coil.x - p.x, coil.y - p.y) < 72)) {
+      return text('Elektropeitsche · Stromspule entladen', 'Whip · Discharge the storm coil')
+    }
     if (r.stage === 19 && g.time < 6) return text('Lies die Schussbahnen · Dash wirft zurück', 'Read the shot paths · Dash reflects')
-    if (r.stage === 23 && g.time < 6) return text('Schlag die Seitenglocken an, um Schüsse zu räumen', 'Ring the side bells to clear nearby shots')
+    if (r.stage === 23 && g.time < 6) return text('Zuganker für Lasso · Glocken räumen Schüsse', 'Lasso hooks overhead · Bells clear shots')
     if (this.learned > 0 && r.stage === 14) return text('Luftsprung · Springe ein zweites Mal', 'Air jump · Jump a second time')
     if (!this.tutorial) return ''
     if (r.stage === 12 && p.x < 320) {
@@ -163,7 +169,7 @@ export class Scene {
       : text('Umschalt · Dash über weite Lücken', 'Shift · Dash across wide gaps')
     if (r.stage === 16 && g.time < 7) return text('Wirbel · Fängt einen roten Schuss ab', 'Whorl · Catches one hostile shot')
     if (r.stage === 17 && g.time < 7) return text('Sucher · Lenkt zu nahen Gegnern', 'Seeker · Homes in on nearby foes')
-    if (r.stage === 20 && g.time < 7) return text('Triff Signalglocken mit Puls, Peitsche oder Dash', 'Strike signal bells with Pulse, Whip or Dash')
+    if (r.stage === 20 && g.time < 7) return text('Lasso zieht Stecker & schwingt zu Zugankern', 'Lasso pulls plugs & zips to hooks')
     if (r.stage === 21 && g.time < 7) return text('Aufwinde tragen dich nach oben', 'Updraft vents lift you upward')
     if (r.stage === 22 && g.time < 6) return text('Der Lift öffnet den Rückweg zum Pumpenraum', 'The lift opens a shortcut back to the Pump Room')
     return ''
@@ -316,6 +322,24 @@ export class Scene {
           drawRelay(c, relay.x, relay.y, relayLit(g, id), artTime, reduced)
         })
       }
+      if (m.coils) {
+        m.coils.forEach((coil, id) => {
+          if (coil.x < cam - 24 || coil.x > cam + 504) return
+          drawCoil(c, coil.x, coil.y, coilCharged(g, id), artTime, reduced)
+        })
+      }
+      if (m.plugs) {
+        m.plugs.forEach((plug, id) => {
+          if (plug.x < cam - 24 || plug.x > cam + 504) return
+          drawPlug(c, plug.x, plug.y, plugPulled(g, id), artTime, reduced)
+        })
+      }
+      if (m.hooks) {
+        for (const hook of m.hooks) {
+          if (hook.x < cam - 24 || hook.x > cam + 504) continue
+          drawHook(c, hook.x, hook.y, artTime, reduced)
+        }
+      }
     } else {
       drawRoutes(c, g, reduced ? 0 : t)
       if (!g.boss && !g.vault) gate(c, m.width - 42, m.platforms[m.platforms.length - 1].y, gateOpen(g), t)
@@ -323,8 +347,8 @@ export class Scene {
     for (const o of m.pickups)
       if (o.x >= cam - 13 && o.x < cam + 494) loot(c, o.kind, o.x, o.y, artTime + o.x * 0.02)
     if (this.low && g.run.weapon === 7 && !g.tool && !g.end) {
-      const target = lassoTarget(g)
-      if (target) drawLassoTarget(c, target)
+      const target = lassoAction(g)
+      if (target) drawLassoTarget(c, target, target.kind === 'enemy' ? 12 : 9, target.color)
     }
     for (const s of m.signs)
       if (s.x > cam + 30 && s.x < cam + 450 && Math.abs(p.x - s.x) > 44) label(c, s.text, s.x, s.y, mint)

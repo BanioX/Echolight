@@ -55,6 +55,8 @@ export function lowTerrain(stage: number, seed: number): Terrain {
     shelf(684, 68, 62)
     enemy(1100, 80, 'pod', true)
     t.pickups.push({ x: 1086, y: 74, kind: 'heart' }, { x: 715, y: 50, kind: 'gem' }, { x: 210, y: 104, kind: 'shell' })
+    t.plugs = [{ x: 260, y: 222, reward: 'gem' }]
+    t.hooks = [{ x: 430, y: 120 }]
   } else if (stage === 14) {
     t.width = 1500
     shelf(112, 190, 104)
@@ -67,6 +69,7 @@ export function lowTerrain(stage: number, seed: number): Terrain {
     shelf(1262, 124, 112)
     t.enemies.push({ x: 165, y: 172, kind: 'eel' }, { x: 480, y: 82, kind: 'chime' }, { x: 884, y: 105, kind: 'eel' })
     t.pickups.push({ x: 1308, y: 108, kind: 'air' }, { x: 1400, y: 206, kind: 'heart' })
+    t.coils = [{ x: 340, y: 222 }]
   } else if (stage === 15) {
     t.width = 1400
     shelf(88, 186, 96)
@@ -82,6 +85,8 @@ export function lowTerrain(stage: number, seed: number): Terrain {
     enemy(1270, 108, 'chime', true)
     t.enemies.push({ x: 470, y: 87, kind: 'eel' }, { x: 866, y: 103, kind: 'chime' })
     t.pickups.push({ x: 1050, y: 136, kind: 'heart' }, { x: 760, y: 130, kind: 'gem' })
+    t.hooks = [{ x: 754, y: 142 }]
+    t.plugs = [{ x: 1050, y: 156, reward: 'heart' }]
   } else if (stage === 16) {
     t.width = 1600
     shelf(96, 184, 100)
@@ -98,6 +103,8 @@ export function lowTerrain(stage: number, seed: number): Terrain {
     enemy(1530, 211, 'sentry', true)
     t.enemies.push({ x: 292, y: 125, kind: 'chime' }, { x: 686, y: 141, kind: 'eel' }, { x: 1098, y: 151, kind: 'chime' })
     t.pickups.push({ x: 1508, y: 140, kind: 'heart' }, { x: 807, y: 70, kind: 'shell' })
+    t.hooks = [{ x: 704, y: 94 }]
+    t.coils = [{ x: 1220, y: 222 }]
   } else if (stage === 17) {
     t.width = 620
     shelf(132, 190, 104)
@@ -134,6 +141,9 @@ export function lowTerrain(stage: number, seed: number): Terrain {
     shelf(1060, 154, 112)
     shelf(1224, 124, 116)
     t.relays = [{ x: 240, y: 196 }, { x: 1120, y: 122 }]
+    t.plugs = [{ x: 170, y: 190, reward: 'heart' }, { x: 960, y: 188, reward: 'shell' }]
+    t.hooks = [{ x: 786, y: 118 }]
+    t.coils = [{ x: 1090, y: 222 }]
     t.enemies.push({ x: 530, y: 96, kind: 'buoy' }, { x: 940, y: 146, kind: 'eel' })
     enemy(1180, 188, 'buoy', true)
     t.pickups.push({ x: 786, y: 142, kind: 'heart' }, { x: 1282, y: 106, kind: 'shell' })
@@ -154,6 +164,9 @@ export function lowTerrain(stage: number, seed: number): Terrain {
       { x: 1090, y: 96, w: 44, h: 126, period: 3.2, active: 2.1, phase: 0.4 },
     ]
     t.relays = [{ x: 335, y: 98 }, { x: 1215, y: 88 }]
+    t.plugs = [{ x: 510, y: 162, reward: 'gem' }]
+    t.hooks = [{ x: 506, y: 94 }, { x: 928, y: 94 }]
+    t.coils = [{ x: 760, y: 222 }]
     t.enemies.push(
       { x: 330, y: 182, kind: 'angler' },
       { x: 560, y: 116, kind: 'buoy' },
@@ -169,6 +182,8 @@ export function lowTerrain(stage: number, seed: number): Terrain {
     shelf(740, 152, 120)
     t.vents = [{ x: 413, y: 108, w: 44, h: 114, period: 4.0, active: 4.0, phase: 0 }]
     t.relays = [{ x: 800, y: 122 }]
+    t.plugs = [{ x: 600, y: 222, reward: 'shell' }]
+    t.hooks = [{ x: 435, y: 96 }]
     t.pickups.push({ x: 435, y: 130, kind: 'vital' }, { x: 625, y: 170, kind: 'heart' })
   } else if (stage === 23) {
     t.width = 480
@@ -176,6 +191,8 @@ export function lowTerrain(stage: number, seed: number): Terrain {
     shelf(348, 172, 92)
     t.vents = [{ x: 218, y: 92, w: 44, h: 130, period: 4.5, active: 2.8, phase: 0.5 }]
     t.relays = [{ x: 86, y: 140 }, { x: 394, y: 140 }]
+    t.hooks = [{ x: 146, y: 118 }, { x: 334, y: 118 }]
+    t.coils = [{ x: 186, y: 222 }]
     enemy(320, 118, 'herald', true)
   } else {
     t.width = 1000

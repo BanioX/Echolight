@@ -8,9 +8,9 @@ import { terrain } from './terrain'
 import type { Run } from './progression'
 import { allowedLowWeapons, doorAt, isLow, lowAbilities, lowDoorOpen, lowRoom } from './low'
 import { doors, lowTerrain } from './lowWorld'
-import { canCollect, inWhipSweep, lasso, lassoTarget, steerSeeker, whip, type Pickup, type ToolEffect } from './lowArms'
+import { canCollect, inWhipSweep, lasso, lassoAction, steerSeeker, whip, type Pickup, type ToolEffect } from './lowArms'
 import { lowEnemyPosition, lowEnemyProfile, lowSalvo } from './lowEnemies'
-import { arc, inVent, relayRadius, ringRelay, ventActive } from './lowMechanics'
+import { arc, crackCoil, inVent, pullPlug, relayRadius, ringRelay, ventActive, zipToHook } from './lowMechanics'
 
 export const dt = 1 / 120
 export type Input = {
@@ -315,11 +315,43 @@ function punch(g: World) {
 }
 function useLasso(g: World) {
   const p = g.player
-  const target = lassoTarget(g)
-  g.pulledPickup = target?.id ?? target
+  const target = lassoAction(g)
+  g.pulledPickup = target?.kind === 'pickup' ? (target.pickup?.id ?? target.pickup) : undefined
   g.tool = { kind: 'lasso', x: target?.x ?? p.x + p.face * lasso.range, y: target?.y ?? p.y - 12, life: lasso.duration }
   p.cool = lasso.cool
   p.fired = 0.12
+  if (target) p.face = target.x < p.x ? -1 : 1
+  if (target?.kind === 'plug' && target.id !== undefined) {
+    pullPlug(g, target.id)
+    return
+  }
+  if (target?.kind === 'hook') {
+    zipToHook(g, { x: target.x, y: target.y })
+    return
+  }
+  if (target?.kind === 'relay' && target.id !== undefined) {
+    ringRelay(g, target.id)
+    return
+  }
+  if (target?.kind === 'enemy' && target.enemy) {
+    const e = target.enemy
+    if (e.boss) {
+      e.charge = Math.max(0, e.charge - 0.22)
+      emit(g, 'guard', e.x, e.y)
+      emit(g, 'echo', e.x, e.y, 20)
+      damage(g, e, 1.5 * force(g))
+    } else {
+      const pullDir = Math.sign(p.x - e.x) || -p.face
+      e.vx = pullDir * 230
+      e.charge = 0
+      e.stun = 0.45
+      e.cool = Math.max(e.cool, 0.9)
+      e.touch = Math.max(e.touch, 0.25)
+      emit(g, 'impact', e.x, e.y, pullDir)
+      emit(g, 'echo', e.x, e.y, 18)
+    }
+    return
+  }
   emit(g, lasso.sound, p.x, p.y - 12)
 }
 function useWhip(g: World) {
@@ -329,9 +361,17 @@ function useWhip(g: World) {
   p.cool = whip.cool
   p.fired = 0.12
   emit(g, whip.sound, origin.x, origin.y)
+  let connected = false
   if (g.run.low && g.map.relays) {
     g.map.relays.forEach((relay, id) => {
-      if (inWhipSweep(origin, p.face, relay, 10)) ringRelay(g, id)
+      if (inWhipSweep(origin, p.face, relay, 10) && ringRelay(g, id)) connected = true
+    })
+  }
+  if (g.run.low && g.map.coils) {
+    g.map.coils.forEach((coil, id) => {
+      if (inWhipSweep(origin, p.face, { x: coil.x, y: coil.y - 16 }, 14) && crackCoil(g, id, (e, amt) => damage(g, e, amt))) {
+        connected = true
+      }
     })
   }
   g.shots = g.shots.filter((s) => {
@@ -339,8 +379,11 @@ function useWhip(g: World) {
     emit(g, 'spark', origin.x, origin.y, s.x, s.y)
     return false
   })
+  const struck: Enemy[] = []
   for (const e of g.enemies) {
     if (e.hp <= 0 || !inWhipSweep(origin, p.face, e, e.boss ? 18 : 0)) continue
+    connected = true
+    struck.push(e)
     if (!e.boss) {
       e.stun = whip.stun
       e.charge = 0
@@ -349,6 +392,22 @@ function useWhip(g: World) {
     emit(g, 'spark', origin.x, origin.y, e.x, e.y)
     damage(g, e, whip.power * force(g))
   }
+  // Arc bonus chain sparks forward between nearby enemies when the whip connects.
+  if (struck.length > 0 && g.run.low) {
+    for (const hit of struck) {
+      const neighbor = g.enemies.find(
+        (other) =>
+          other !== hit &&
+          other.hp > 0 &&
+          (other.x - origin.x) * p.face >= 0 &&
+          dist(other.x - hit.x, other.y - hit.y) <= 76,
+      )
+      if (!neighbor) continue
+      emit(g, 'spark', hit.x, hit.y, neighbor.x, neighbor.y)
+      damage(g, neighbor, 1.5 * force(g))
+    }
+  }
+  if (p.ground < 0 && connected) p.vy = Math.min(p.vy, -135)
 }
 function bounce(g: World, oldY: number, extraJumps: number) {
   const p = g.player

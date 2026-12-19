@@ -68,7 +68,9 @@ function readLow(value: unknown): World | null {
     isRoom(Number(id)) && r.visited.includes(Number(id)) && room &&
     isIndexList(room.defeated) && isIndexList(room.collected) &&
     (room.shieldSpent === undefined || typeof room.shieldSpent === 'boolean') &&
-    (room.relays === undefined || isIndexList(room.relays)),
+    (room.relays === undefined || isIndexList(room.relays)) &&
+    (room.plugs === undefined || isIndexList(room.plugs)) &&
+    (room.coils === undefined || isIndexList(room.coils)),
   )) return null
   return g
 }
