@@ -1,10 +1,13 @@
 import { type World, type Effect, gateOpen, dashTime, clamp } from '../game'
 import { gallery, drawRoutes } from './vault'
 import { arms, recordings, atHatch, hasHatch, hatchX, recovered } from '../depths'
+import { drawLow, lowDoor } from './low'
 import { drawTide } from './tide'
 import { raceSeconds } from '../expedition'
+import { doorAt, isLow, lowAbilities, lowDoorOpen } from '../low'
+import { doors, roomName } from '../lowWorld'
 import { clock } from '../progression'
-import { hero, foe, tideWarning } from './actors'
+import { hero, foe, enemyWarning } from './actors'
 import { gate, loot, platform, spikes } from './tiles'
 import atlas from './worlds.webp'
 import { audio } from '../audio'
@@ -15,6 +18,7 @@ back.src = atlas
 const mint = '#45ffe1',
   gold = '#ffdf61',
   pink = '#ff556a'
+const englishArms: Partial<Record<number, string>> = { 0: 'Pulse', 5: 'Whorl', 6: 'Seeker' }
 type Ctx = CanvasRenderingContext2D
 function glow(c: Ctx, x: number, y: number, r: number, color: string) {
   const fill = c.createRadialGradient(x, y, 0, x, y, r)
@@ -52,23 +56,31 @@ export class Scene {
   private bar: HTMLElement
   private coins: HTMLElement
   private tip: HTMLElement
-  private weapon: HTMLElement
+  private weapon: HTMLButtonElement
   private boost: HTMLElement
+  private low: boolean
+  private tutorial: boolean
+  private learned = 0
   private lastHp = -1
   private prevTip = ''
   constructor(
     private g: World,
     root: HTMLElement,
+    private en = false,
   ) {
     const canvas = root.querySelector('canvas')!
     this.c = canvas.getContext('2d', { alpha: false })!
     this.c.imageSmoothingEnabled = false
+    this.low = isLow(g.run)
+    this.tutorial = root.dataset.tutorial !== 'off'
     this.floor.width = g.map.width
     this.floor.height = 270
     const f = this.floor.getContext('2d')!
-    g.map.platforms.forEach((p) => platform(f, p.x, p.y, p.w, p.h, g.zone, g.run.seed + p.x))
+    const zone = this.low && [12, 17].includes(g.run.stage) ? 0 : g.zone
+    const lowStage = this.low ? g.run.stage : undefined
+    g.map.platforms.forEach((p) => platform(f, p.x, p.y, p.w, p.h, zone, g.run.seed + p.x, lowStage))
     g.map.spikes.forEach((s) => spikes(f, s.x, s.y, s.w))
-    this.weapon = root.querySelector('.arm')!
+    this.weapon = root.querySelector<HTMLButtonElement>('.arm')!
     this.hud = root.querySelector('.hud')!
     this.hearts = root.querySelector('.hearts')!
     this.charge = root.querySelector('.charge i')!
@@ -76,14 +88,58 @@ export class Scene {
     this.coins = root.querySelector('.money b')!
     this.tip = root.querySelector('.tip')!
     this.boost = root.querySelector('.boost')!
-    this.hud.querySelector('strong')!.textContent = g.vault
+    this.setLanguage(en)
+    this.hud.classList.toggle('boss', g.boss)
+    if (this.low && !g.boss) this.bar.parentElement!.hidden = true
+  }
+  setLanguage(en: boolean) {
+    const { g } = this
+    this.en = en
+    this.lastHp = -1
+    const title = this.hud.querySelector('strong')!
+    if (this.low) {
+      const name = roomName(g.run.stage, en)
+      title.textContent = g.boss ? name + (en ? ' · Clapper' : ' · Klöppel') : name
+      return
+    }
+    title.textContent = g.vault
       ? recordings[g.zone].name
       : g.boss
         ? bosses[g.run.stage === 11 ? 3 : g.zone]
         : g.run.stage >= 9
           ? 'B' + (g.run.stage - 8) + ' · ' + names[g.run.stage]
           : String(g.run.stage + 1).padStart(2, '0') + ' · ' + names[g.run.stage]
-    this.hud.classList.toggle('boss', g.boss)
+  }
+  private lowTip(touch: boolean) {
+    const { g } = this
+    const { run: r, player: p } = g
+    const text = (de: string, en: string) => this.en ? en : de
+    if (g.end) return ''
+    const abilities = lowAbilities(r)
+    const here = doorAt(g)
+    if (here && (!here.dashSeal || abilities.dash)) {
+      if (here.dashSeal && !r.low?.seal) return text('Im Sprung durch das Siegel dashen', 'Air dash to break the seal')
+      if (lowDoorOpen(g, here)) return '↓  ' + roomName(here.to, this.en)
+      if (here.to === 19 && r.low?.complete) return text('Dritte Glocke befreit', 'Third bell freed')
+      if (here.ability === 'air' && !abilities.air) return text('Finde den Luftsprung oben', 'Find the air jump above')
+      if (here.guardian) return text('Verriegelt · Besiege den Hüter', 'Locked · Defeat the keeper')
+      return text('Verriegelt', 'Locked')
+    }
+    if (r.stage === 19 && g.time < 6) return text('Lies die Schussbahnen · Dash wirft zurück', 'Read the shot paths · Dash reflects')
+    if (this.learned > 0 && r.stage === 14) return text('Luftsprung · Springe ein zweites Mal', 'Air jump · Jump a second time')
+    if (!this.tutorial) return ''
+    if (r.stage === 12 && p.x < 320) {
+      return touch ? text('Links ziehen · rechts springen', 'Drag on the left · jump on the right')
+        : text('A D  Laufen  ·  Leertaste  Springen', 'A D  Move  ·  Space  Jump')
+    }
+    if (r.stage === 13 && g.time < 6) return touch ? text('Puls · Angriff halten', 'Pulse · Hold attack')
+      : text('Puls · J zum Feuern halten', 'Pulse · Hold J to fire')
+    if (r.stage === 14 && !abilities.air && g.time < 6) return text('Folge den Stegen zum Luftsprung', 'Follow the ledges to the air jump')
+    if (r.stage === 15 && (g.time < 5 || p.x >= 1176)) return touch ? text('Dash · Überbrückt weite Lücken', 'Dash · Cross wide gaps')
+      : text('Umschalt · Dash über weite Lücken', 'Shift · Dash across wide gaps')
+    if (r.stage === 16 && g.time < 7) return text('Wirbel · Fängt einen roten Schuss ab', 'Whorl · Catches one hostile shot')
+    if (r.stage === 17 && g.time < 7) return text('Sucher · Lenkt zu nahen Gegnern', 'Seeker · Homes in on nearby foes')
+    return ''
   }
   private status() {
     const { run: r, player: p, map, boss, enemies, chainTime, chain } = this.g
@@ -93,7 +149,7 @@ export class Scene {
         { length: r.max },
         (_, i) => '<i class="' + (i < r.hp ? 'alive' : '') + '"></i>',
       ).join('')
-      this.hearts.ariaLabel = r.hp + ' von ' + r.max + ' Herzen'
+      this.hearts.ariaLabel = this.en && this.low ? r.hp + ' of ' + r.max + ' hearts' : r.hp + ' von ' + r.max + ' Herzen'
     }
     this.charge.style.transform = 'scaleX(' + clamp(1 - p.ready / dashTime(this.g), 0, 1) + ')'
     const e = enemies.find((e) => e.boss)
@@ -108,19 +164,26 @@ export class Scene {
           : this.g.fury > 0
             ? 'BOOST ' + Math.ceil(this.g.fury)
             : this.g.shield
-              ? 'SCHILD'
+              ? (this.en && this.low ? 'SHIELD' : 'SCHILD')
               : ''
     if (this.boost.textContent !== power) this.boost.textContent = power
     const touch = matchMedia('(any-pointer:coarse)').matches
     const gun = arms[r.weapon]
-    if (this.weapon.textContent !== gun.name) {
-      this.weapon.textContent = gun.name
+    const gunName = (this.en && this.low ? englishArms[r.weapon] : undefined) ?? gun.name
+    if (this.weapon.textContent !== gunName) {
+      this.weapon.textContent = gunName
       this.weapon.style.color = gun.color
-      this.weapon.ariaLabel = gun.name + ' · Waffe wechseln'
+      this.weapon.ariaLabel = gunName + (this.en && this.low ? ' · Switch weapon' : ' · Waffe wechseln')
     }
     let tip = ''
     const g = this.g
-    if (g.vault)
+    if (this.low) {
+      const abilities = lowAbilities(r)
+      this.charge.parentElement!.hidden = !abilities.dash
+      this.weapon.hidden = !abilities.pulse
+      this.weapon.disabled = !abilities.whorl && !abilities.seeker
+      tip = this.lowTip(touch)
+    } else if (g.vault)
       tip =
         p.x < 66
           ? '↓ Zurück  ·  Halte Richtung Wand zum Klettern'
@@ -159,9 +222,12 @@ export class Scene {
       p = g.player,
       m = g.map,
       t = g.time
+    const artTime = reduced && this.low ? 0 : t
+    this.learned = Math.max(0, this.learned - delta)
     for (const event of g.events) {
       if (event.sound !== 'spark' && !(event.sound === 'jump' && event.dy === 1)) audio.play(event.sound)
       this.fx.push({ ...event, age: 0 })
+      if (this.low && event.sound === 'upgrade') this.learned = 4
       if (event.sound === 'hurt' || event.sound === 'fall') {
         this.shake = 3
         this.red = 0.34
@@ -172,7 +238,8 @@ export class Scene {
     this.shake = Math.max(0, this.shake - delta * 19)
     this.red = Math.max(0, this.red - delta * 1.6)
     const cam = Math.round(g.cam)
-    if (g.run.stage >= 9) drawTide(c, g.run.stage, cam, t, reduced)
+    if (this.low) drawLow(c, g.run.stage, cam, m.width, t, reduced, back)
+    else if (g.run.stage >= 9) drawTide(c, g.run.stage, cam, t, reduced)
     else {
       c.fillStyle = '#100f2b'
       c.fillRect(0, 0, 480, 270)
@@ -201,14 +268,18 @@ export class Scene {
     const jitter = () => (reduced ? 0 : Math.round((Math.random() * 2 - 1) * this.shake))
     c.translate(-cam + jitter(), jitter())
     c.drawImage(this.floor, cam, 0, 480, 270, cam, 0, 480, 270)
-    drawRoutes(c, g, reduced ? 0 : t)
-    if (!g.boss && !g.vault) gate(c, m.width - 42, m.platforms[m.platforms.length - 1].y, gateOpen(g), t)
-    for (const o of m.pickups) if (o.x >= cam - 13 && o.x < cam + 494) loot(c, o.kind, o.x, o.y, t + o.x * 0.02)
+    if (this.low) this.drawLowDoors(cam)
+    else {
+      drawRoutes(c, g, reduced ? 0 : t)
+      if (!g.boss && !g.vault) gate(c, m.width - 42, m.platforms[m.platforms.length - 1].y, gateOpen(g), t)
+    }
+    for (const o of m.pickups)
+      if (o.x >= cam - 13 && o.x < cam + 494) loot(c, o.kind, o.x, o.y, artTime + o.x * 0.02)
     for (const s of m.signs)
       if (s.x > cam + 30 && s.x < cam + 450 && Math.abs(p.x - s.x) > 44) label(c, s.text, s.x, s.y, mint)
     for (const e of g.enemies) {
       if (e.x < cam - 44 || e.x > cam + 524 || e.hp <= 0) continue
-      if (e.charge > 0 && !tideWarning(c, e, g.run.hard)) {
+      if (e.charge > 0 && !enemyWarning(c, e, g.run.hard, reduced)) {
         c.globalAlpha = 0.4 + e.charge * 0.5
         c.strokeStyle = '#ff746f'
         c.setLineDash([3, 4])
@@ -234,7 +305,7 @@ export class Scene {
         glow(c, 0, 0, 28, '#ff405e')
         c.scale(1.4, 1.4)
       }
-      foe(c, e.kind, 0, 0, e.face, t, e.flash > 0, e.charge)
+      foe(c, e.kind, 0, 0, e.face, artTime, e.flash > 0 && !(reduced && this.low), e.charge)
       c.restore()
       if (!e.boss && (elite || e.hp < e.max)) {
         const y = Math.round(e.y) - (elite ? 25 : 18)
@@ -242,13 +313,13 @@ export class Scene {
         c.fillRect(Math.round(e.x) - 11, y, 22, 4)
         c.fillStyle = elite ? gold : pink
         c.fillRect(Math.round(e.x) - 10, y + 1, Math.ceil((20 * e.hp) / e.max), 2)
-        if (elite) label(c, 'WÄCHTER', Math.round(e.x), y - 5, gold)
+        if (elite) label(c, this.en && this.low ? 'KEEPER' : 'WÄCHTER', Math.round(e.x), y - 5, gold)
       }
     }
     for (const s of g.shots) {
       const x = Math.round(s.x),
         y = Math.round(s.y)
-      const col = s.gun ? arms[s.gun].color : s.hostile ? '#ff3556' : s.echo ? '#dd87ff' : mint
+      const col = s.gun === 5 && s.echo ? '#c7fff5' : s.gun ? arms[s.gun].color : s.hostile ? '#ff3556' : s.echo ? '#dd87ff' : mint
       glow(c, x, y, 11, col)
       if (s.hostile) {
         c.fillStyle = '#490d37'
@@ -277,6 +348,28 @@ export class Scene {
           c.fillRect(-4, -4, 8, 8)
           c.fillStyle = 'white'
           c.fillRect(-2, -2, 4, 4)
+        } else if (s.gun === 5) {
+          if (!reduced) c.rotate(t * 13)
+          for (let i = 0; i < 4; i++) {
+            c.rotate(Math.PI / 2)
+            c.fillStyle = '#283436'
+            c.fillRect(1, -3, 8, 5)
+            c.fillStyle = col
+            c.fillRect(1, -2, 7, 3)
+            c.fillRect(5, -4, 3, 2)
+            c.fillStyle = '#fffde7'
+            c.fillRect(6, -4, 2, 1)
+          }
+          c.fillStyle = '#fffdde'
+          c.fillRect(-2, -2, 4, 4)
+        } else if (s.gun === 6) {
+          c.fillRect(-13, -3, 5, 1)
+          c.fillRect(-13, 2, 5, 1)
+          c.fillRect(-9, -2, 14, 4)
+          c.fillStyle = '#dee7ff'
+          c.fillRect(-5, -1, 12, 2)
+          c.fillStyle = '#fff8fd'
+          c.fillRect(0, -2, 4, 4)
         } else {
           c.fillRect(s.gun === 2 ? -19 : -8, -2, s.gun === 2 ? 24 : 12, 4)
           c.fillStyle = 'white'
@@ -305,7 +398,8 @@ export class Scene {
     }
     if (g.shield) circle(c, p.x, p.y - 12, 19, mint)
     if (g.fury > 0) glow(c, p.x, p.y - 12, 22, mint)
-    if (p.inv > 0 && p.dash <= 0 && !reduced) c.globalAlpha = 0.56 + 0.3 * Math.cos(t * 33)
+    if (p.inv > 0 && p.dash <= 0 && !reduced && !(this.low && g.run.stage === 12 && t < 1))
+      c.globalAlpha = 0.56 + 0.3 * Math.cos(t * 33)
     const pose = p.wall
       ? 'climb'
       : p.dash > 0
@@ -319,7 +413,7 @@ export class Scene {
             : p.fired > 0
               ? 'fire'
               : 'idle'
-    hero(c, Math.round(p.x), Math.round(p.y), p.face, pose, t, p.inv > 1.32)
+    hero(c, Math.round(p.x), Math.round(p.y), p.face, pose, artTime, p.inv > 1.32 && !(reduced && this.low))
     c.globalAlpha = 1
     this.fx = this.fx.filter((f) => {
       const a = (f.age += delta),
@@ -366,5 +460,22 @@ export class Scene {
       c.fillRect(0, 0, 480, 270)
     }
     this.status()
+  }
+  private drawLowDoors(cam: number) {
+    const { g, c } = this
+    const at = doorAt(g)
+    const canDash = lowAbilities(g.run).dash
+    for (const door of doors(g.run.stage)) {
+      const { x, y, to } = door
+      if (x < cam - 20 || x > cam + 500) continue
+      const open = lowDoorOpen(g, door)
+      const near = at?.to === to
+      const sealed = !!door.dashSeal && !g.run.low?.seal
+      const finished = to === 19 && !!g.run.low?.complete
+      lowDoor(c, x, y, open, !!door.dashSeal, sealed, near && (!sealed || canDash), finished)
+      if (!sealed && !near && Math.abs(g.player.x - x) < 123) {
+        label(c, roomName(to, this.en), clamp(x, cam + 46, cam + 434), y - 43, open || finished ? mint : gold)
+      }
+    }
   }
 }

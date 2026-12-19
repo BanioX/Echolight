@@ -1,5 +1,6 @@
 import type { Enemy } from '../game'
 import { tideSalvo } from '../tideEnemies'
+import { lowSalvo } from '../lowEnemies'
 
 // One logical pixel per cell. All offsets are integral, including the joints
 // between armour plates, so flipping a sprite never blurs its outline.
@@ -828,14 +829,120 @@ function siren(p: Pixels, t: number, q: number) {
   p.disc(0, 5, 1 + mouth, q ? 'w' : 'p')
 }
 
+function eel(p: Pixels, t: number, q: number) {
+  const tail = (x: number) => Math.round(Math.sin(t * 11 + x * 0.36) * (5 - x * 0.13))
+  for (let i = 19; i >= 0; i--) {
+    const y = tail(i)
+    const r = 1 + Math.round((19 - i) / 7)
+    p.box(-i - 2, y - r, 2, 2 * r + 2, 'k')
+    p.box(-i - 1, y - r + 1, 1, 2 * r, i % 3 ? 'a' : 't')
+    if (i % 4 === 0) p.box(-i - 1, y - r, 1, 1, 'c')
+  }
+  p.stamp(-6, -7, [
+    '...kkk....kkk..',
+    '..kaan.kkkcck..',
+    '.khaakkaaattk..',
+    'khhaaaaaakkcak.',
+    'kaaaaattttkaakk',
+    'kaattatcwtkaak.',
+    '.khaaaaaakkcdk.',
+    '..khhhahhkkakk.',
+    '...kkkkkakkkk..',
+    '.......kkk.....',
+  ])
+  p.box(2, -2, 3, 2, q ? 'w' : 'y')
+  p.box(7, 0, 7, 2, 'k')
+  p.box(11, 0, 3, 1, q ? 'y' : 'o')
+  if (q > 0.55) p.box(14, -1, 3, 2, 'w')
+}
+
+function chime(p: Pixels, t: number, q: number) {
+  const wing = Math.round(Math.sin(t * 7) * 2 + q * 3)
+  p.pair(() => {
+    p.line(5, -1, 13, -6 - wing, 'k', 2)
+    p.line(5, -1, 12, -6 - wing, 'v', 1)
+    p.line(7, -2, 12, -6 - wing, 'u')
+  })
+  p.stamp(-8, -13, [
+    '.......kkk.......',
+    '......kyeyk......',
+    '......kookk......',
+    '.....kkkkykk.....',
+    '....koyyyygok....',
+    '...koygooyyyok...',
+    '..koygoggggyyok..',
+    '..kyyoggogggoak..',
+    '..kyyoggggggoak..',
+    '..kyoggoooggoak..',
+    '.koyogooyoggoogk.',
+    '.kyyoggoyooggoak.',
+    'koyoyoyoyoyoyookk',
+    'kyyyyyyyyyyyyyyok',
+    'kxxkkkkkkkkkkoxxk',
+    '.kkkkkkkkkkkkkkk.',
+    '......kgygk......',
+    '......kgygk......',
+    '.....kgogoak.....',
+    '......kkkkk......',
+  ])
+  p.box(-1, -6, 3, 3, 'k')
+  p.box(0, -6, 1, 2, q ? 'w' : 'm')
+  if (q) p.disc(0, 7, Math.ceil(q * 3), q > 0.6 ? 'w' : 'u')
+}
+
+function clapper(p: Pixels, t: number, q: number) {
+  const swing = Math.round(Math.sin(t * 5) * (3 - q * 3))
+  p.pair(() => {
+    p.line(15, -10, 27, -17, 'k', 3)
+    p.line(16, -10, 27, -17, 'i', 2)
+    p.line(17, -11, 26, -18, 'l')
+    p.disc(25, -17, 6, 'k')
+    p.disc(25, -17, 4, 'g')
+    p.disc(25, -17, 2, q ? 'e' : 'o')
+    p.line(17, 1, 26, 10, 'k', 3)
+    p.line(17, 1, 26, 9, 'h', 1)
+    p.disc(26, 10, 3, 'a')
+  })
+  // A suspended clapper hangs inside a bronze horseshoe and its ceramic armature.
+  for (let y = -24; y < 17; y++) {
+    const w = Math.round(19 * Math.sqrt(1 - (Math.min(0, (y + 7) / 20)) ** 2)) + Math.max(0, y - 11)
+    p.box(-w - 2, y, 2 * w + 4, 1, 'k')
+    p.box(-w, y, 2 * w, 1, y % 10 < 2 ? 'y' : y > 7 ? 'o' : 'g')
+    p.box(-w + 3, y, 3, 1, y < 5 ? 'e' : 'o')
+    p.box(w - 5, y, 3, 1, 'x')
+    if (y > -13) p.box(-w + 8, y, 2 * w - 16, 1, 'k')
+    if (y > -11) p.box(-w + 10, y, 2 * w - 19, 1, 'n')
+  }
+  p.box(-21, 15, 42, 5, 'k')
+  p.box(-20, 16, 40, 1, 'y')
+  p.box(-20, 17, 40, 2, 'g')
+  p.pair(() => {
+    p.disc(13, -3, 6, 'k')
+    p.disc(13, -3, 4, 'i')
+    p.disc(13, -3, 2, q ? 'c' : 'a')
+    p.box(17, 11, 3, 1, 'e')
+  })
+  p.disc(0, -16, 6, 'k')
+  p.disc(0, -16, 4, 'o')
+  p.disc(0, -16, 2, q > 0.5 ? 'w' : 'y')
+  p.line(0, -11, swing, 12, 'g', 2)
+  p.line(0, -10, swing, 12, 'y')
+  const rise = Math.round(q * 4)
+  p.disc(swing, 12 - rise, 7, 'k')
+  p.disc(swing, 12 - rise, 6, 'r')
+  p.disc(swing, 12 - rise, 4, q > 0.45 ? 'e' : 'o')
+  p.disc(swing - 1, 11 - rise, 2, q ? 'w' : 'y')
+}
+
 // Draw the actual shot paths, with arrows flowing from each launch point.
-export function tideWarning(c: Ctx, e: Enemy, hard: boolean) {
-  const rays = tideSalvo(e, hard)
+export function enemyWarning(c: Ctx, e: Enemy, hard: boolean, reduced: boolean) {
+  const low = lowSalvo(e, hard)
+  const rays = low ?? tideSalvo(e, hard)
   if (!rays) return false
   c.save()
-  const ring = e.kind === 'siren' && e.phase === 2
+  const ring = (e.kind === 'siren' && e.phase === 2) || (e.kind === 'clapper' && e.phase === 1)
   const length = ring ? 82 : e.boss ? 540 : 275
-  c.strokeStyle = '#ff7886'
+  c.strokeStyle = low ? '#ff916e' : '#ff7886'
   c.fillStyle = '#ffdf8f'
   for (const r of rays) {
     c.save()
@@ -851,7 +958,7 @@ export function tideWarning(c: Ctx, e: Enemy, hard: boolean) {
     c.fillRect(-2, -2, 5, 5)
     c.setLineDash([])
     c.strokeStyle = '#fff3ac'
-    const x = (ring ? 36 : 10) + e.charge * r.speed * 0.26
+    const x = (ring ? 36 : 10) + (reduced && low ? 0.65 : e.charge) * r.speed * 0.26
     c.beginPath()
     c.moveTo(x - 4, -3)
     c.lineTo(x, 0)
@@ -859,7 +966,7 @@ export function tideWarning(c: Ctx, e: Enemy, hard: boolean) {
     c.stroke()
     c.restore()
   }
-  if (e.kind === 'prism' || (e.boss && e.phase === 0)) {
+  if (e.kind === 'prism' || (e.kind === 'siren' && e.phase === 0) || (e.kind === 'clapper' && e.phase === 3)) {
     c.beginPath()
     c.arc(e.tx, e.ty, 15 - 10 * e.charge, 0, Math.PI * 2)
     c.stroke()
@@ -884,6 +991,15 @@ export function foe(
   const p = new Pixels(ctx, flash)
   const f = Math.floor(t * (kind === 'wasp' ? 24 : 10)) & 3
   switch (kind) {
+    case 'eel':
+      eel(p, t, charge)
+      break
+    case 'chime':
+      chime(p, t, charge)
+      break
+    case 'clapper':
+      clapper(p, t, charge)
+      break
     case 'skater':
       skater(p, f, charge)
       break

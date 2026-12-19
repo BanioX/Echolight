@@ -20,12 +20,15 @@ import { arms, dispatch, fullSignal, recordings, recovered, hasHatch } from './d
 import { begin, changeWeapon, tick, dt, type World } from './game'
 import { createRun, names, clock, upgrades, shop, cost, offers, advance } from './progression'
 import { read, write } from './store'
+import { exploreLow, isLow, lowAbilities, retryLow, startLow, travelLow } from './low'
+import { objective, roomName, story } from './lowWorld'
+import { lowChart, lowRoomCount } from './lowChart'
+import { diagnostics } from './diagnostics'
 
 let game: World | undefined, controls: Controls | undefined, scene: Scene | undefined
 let now = 0,
   bank = 0,
-  raf = 0,
-  timeout = 0
+  raf = 0
 function el<T extends HTMLElement = HTMLElement>(selector: string) {
   return document.querySelector<T>(selector)!
 }
@@ -33,6 +36,9 @@ const screen = el('#screen'),
   popup = el<HTMLDialogElement>('#popup')
 const logo = wordmark(),
   save = read()
+const english = () => save.language === 'en'
+const tr = (de: string, en: string) => (english() ? en : de)
+const tutorialBit = (stage: number) => 1 << (stage - 12)
 let warned = false,
   noticeTimer = 0
 function notify(text: string) {
@@ -43,7 +49,7 @@ function notify(text: string) {
 function persist() {
   if (!write(save) && !warned) {
     warned = true
-    notify('Speicher blockiert. Fortschritt gilt nur bis zum Schließen.')
+    notify(tr('Speicher blockiert. Fortschritt gilt nur bis zum Schließen.', 'Storage blocked. Progress lasts until you close the game.'))
   }
 }
 
@@ -53,9 +59,11 @@ const btn = (action: string, img: string, text: string, cls = '', label = text) 
 const square = (action: string, img: string, title: string) => btn(action, img, '', 'square', title)
 
 function preferences() {
+  document.documentElement.lang = save.language
   document.body.classList.toggle('reduced', save.reduced)
   const v = save.muted ? 0 : 0.01
   audio.volume(save.music * v, save.fx * v)
+  diagnostics.configure({ fps: save.fps, debug: save.debug, en: english() })
   soundButton()
 }
 function dismiss() {
@@ -64,11 +72,13 @@ function dismiss() {
   audio.pause(false)
   resume()
 }
-function panel(title: string, html: string, close?: () => void, cls = '') {
+function panel(title: string, html: string, close?: () => void, cls = '', localized = false) {
   back = close
   stop()
   popup.className = cls
-  popup.innerHTML = `<header><h2>${title}</h2>${close ? square('close', 'close', 'Schließen') : ''}</header>${html}`
+  popup.lang = localized ? save.language : 'de'
+  popup.setAttribute('aria-labelledby', 'popup-title')
+  popup.innerHTML = `<header><h2 id="popup-title">${title}</h2>${close ? square('close', 'close', localized ? tr('Schließen', 'Close') : 'Schließen') : ''}</header>${html}`
   if (!popup.open) popup.showModal()
   popup.scrollTop = 0
   popup.querySelector<HTMLElement>('.primary,[autofocus]')?.focus({ preventScroll: true })
@@ -83,29 +93,48 @@ function home() {
   dismiss()
   audio.mood(0, 0)
   document.body.classList.remove('playing')
-  const started = !!save.active
+  const active = save.lowActive
+  const newGame = tr('Neues Spiel', 'New game')
+  const continueGame = tr('Fortsetzen', 'Continue')
+  const completed = active?.run.low?.complete ? tr(' · Abgeschlossen', ' · Completed') : ''
+  const language = tr('Sprache wechseln · English', 'Change language · Deutsch')
   screen.innerHTML = `<div class="home">
     <div class="utility">
-      <button data-act="hard" class="mode ${save.hard ? 'storm' : ''}">${save.hard ? 'Sturm' : 'Flut'}</button>
-      ${square('sound', save.muted ? 'mute' : 'sound', save.muted ? 'Ton einschalten' : 'Ton ausschalten')}
-      ${document.fullscreenEnabled ? square('fullscreen', document.fullscreenElement ? 'exit' : 'full', 'Vollbild umschalten') : ''}
+      <button data-act="language" class="locale mode" aria-label="${language}" title="${language}"><span class="${english() ? '' : 'current'}">DE</span><span class="${english() ? 'current' : ''}">EN</span></button>
+      ${square('sound', save.muted ? 'mute' : 'sound', soundLabel())}
+      ${document.fullscreenEnabled ? square('fullscreen', document.fullscreenElement ? 'exit' : 'full', tr('Vollbild umschalten', 'Toggle fullscreen')) : ''}
     </div>
     <div class="menu">
       <h1><img src="${logo}" alt="Echolight"></h1>
-      <p class="sub">BLACK TIDE</p>
-      <nav>
-        ${btn('play', 'play', started ? 'Fortsetzen' : save.hard ? 'Kampagne · Sturm' : 'Kampagne', 'primary big')}
-        ${btn('tide', 'wave', 'Black Tide', 'expedition')}
-        ${btn('journal', 'crystal', 'Funkbuch', 'journal')}
-        ${btn('shop', 'spark', 'Werkstatt')}
-        ${btn('records', 'gold', 'Bestwerte')}
-        ${btn('help', 'hint', 'Steuerung')}
-        ${btn('settings', 'gear', 'Einstellungen')}
-
+      <p class="sub">Low Signal</p>
+      <nav aria-label="${tr('Hauptmenü', 'Main menu')}">
+        ${active ? `<button data-act="low-continue" class="primary big" aria-label="${continueGame}">${icon('play')}<span>${continueGame}<small>${roomName(active.run.stage, english())}${completed}</small></span></button>` : ''}
+        ${btn('low-new', active ? 'restart' : 'play', newGame, active ? 'start-over' : 'primary big')}
+        ${btn('settings', 'gear', tr('Einstellungen', 'Settings'))}
+      ${btn('archive', 'archive', tr('Archiv', 'Archive'), 'archive-link')}
       </nav>
     </div>
-    <footer>${save.attempts || save.tideAttempts ? `${icon('gold')} ${save.money} Chips` : 'Version 2.2'}</footer>
+    <footer>Version 3.0</footer>
   </div>`
+}
+function archive() {
+  if (game) home()
+  panel(
+    tr('Archiv', 'Archive'),
+    `<p class="small">${tr('Kampagne und Black Tide aus Version 2.2 · Deutsch', 'Campaign and Black Tide from version 2.2 · German')}</p>
+    <div class="stack" lang="de">
+      ${btn('play', 'play', save.active ? 'Kampagne fortsetzen' : 'Kampagne', 'primary')}
+      ${btn('tide', 'wave', 'Black Tide', 'expedition')}
+      ${btn('journal', 'crystal', 'Funkbuch')}
+      ${btn('shop', 'spark', 'Werkstatt')}
+      ${btn('records', 'gold', 'Bestwerte')}
+      ${btn('help', 'hint', 'Steuerung')}
+      ${btn('hard', 'spark', save.hard ? 'Sturm' : 'Flut', `mode ${save.hard ? 'storm' : ''}`)}
+    </div>`,
+    dismiss,
+    'archive',
+    true,
+  )
 }
 function tideMenu() {
   const active = save.tideActive?.run
@@ -124,7 +153,7 @@ function tideMenu() {
     ${active ? btn('continue-tide', 'play', 'Fortsetzen · ' + names[active.stage], 'primary') + `<div class="small">${trials[active.trial].name} · ${active.hard ? 'Sturm' : 'Flut'} · ${clock(active.elapsed)}</div>` : ''}
     <div class="small">${active ? 'Neue' : 'Wähle eine'} Expedition · ${save.hard ? 'Sturm' : 'Flut'} · eigener Spielstand</div>
     ${options}</div><p class="tide-note small">${save.tideWins ? 'Bumerang und Splitter in der Kampagne verfügbar.' : 'Dein erster Sieg schaltet Bumerang und Splitter in der Kampagne frei.'}</p>`,
-    dismiss,
+    archive,
     'wide tide',
   )
   drawTide(el<HTMLCanvasElement>('.tide-banner').getContext('2d')!, 9, 0, 0, true)
@@ -137,23 +166,28 @@ function startTide(id: Trial) {
 function options() {
   const volume = (key: 'music' | 'fx', name: string) =>
     `<label>${name}<input data-key="${key}" type="range" min="0" max="100" value="${save[key]}"><output>${save[key]}%</output></label>`
+  const check = (key: 'muted' | 'reduced' | 'fps' | 'debug', name: string) =>
+    `<label><input type="checkbox" data-key="${key}" ${save[key] ? 'checked' : ''}>${name}</label>`
   panel(
-    'Einstellungen',
-    `
-    ${volume('music', 'Musik')}${volume('fx', 'Effekte')}
-    <label><input type="checkbox" data-key="muted" ${save.muted ? 'checked' : ''}> Ton aus</label>
-    <label><input type="checkbox" data-key="reduced" ${save.reduced ? 'checked' : ''}> Bewegung reduzieren</label>
-    <h3>Steuerung</h3>
-    <p class="small">A und D zum Laufen und Klettern, Leertaste zum Springen, J zum Feuern, Q zum Wechseln, Shift zum Dash und ↓ zum Sturzschlag. Esc öffnet die Pause.</p>
-    ${btn('close', 'check', 'Fertig', 'primary')}`,
+    tr('Einstellungen', 'Settings'),
+    `<label>${tr('Sprache', 'Language')}<select data-key="language"><option value="de" lang="de">Deutsch</option><option value="en" lang="en" ${english() ? 'selected' : ''}>English</option></select></label>
+    ${volume('music', tr('Musik', 'Music'))}${volume('fx', tr('Effekte', 'Effects'))}
+    ${check('muted', tr('Ton aus', 'Mute audio'))}${check('reduced', tr('Bewegung reduzieren', 'Reduce motion'))}
+    ${check('fps', tr('FPS anzeigen', 'Show FPS'))}${check('debug', tr('Debug-Konsole', 'Debug console'))}
+    ${btn('close', 'check', tr('Fertig', 'Done'), 'primary')}`,
     game ? pause : dismiss,
+    'settings-dialog',
+    true,
   )
+}
+function soundLabel() {
+  return save.muted ? tr('Ton einschalten', 'Unmute audio') : tr('Ton ausschalten', 'Mute audio')
 }
 function soundButton() {
   const b = el('[data-act="sound"]')
   if (b) {
     b.innerHTML = icon(save.muted ? 'mute' : 'sound')
-    b.title = save.muted ? 'Ton einschalten' : 'Ton ausschalten'
+    b.title = soundLabel()
     b.ariaLabel = b.title
   }
 }
@@ -173,12 +207,35 @@ popup.oninput = (e) => {
     input.nextElementSibling!.textContent = input.value + '%'
     save.muted = false
     el<HTMLInputElement>('[data-key="muted"]').checked = false
-  } else if (key === 'reduced' || key === 'muted') save[key] = input.checked
+  } else if (key === 'reduced' || key === 'muted' || key === 'fps' || key === 'debug') save[key] = input.checked
+  else return
   preferences()
   persist()
 }
 popup.onchange = (e) => {
-  if ((e.target as HTMLElement).dataset.key === 'fx') audio.play('pickup')
+  const input = e.target as HTMLInputElement | HTMLSelectElement
+  if (input.dataset.key === 'fx') audio.play('pickup')
+  if (input.dataset.key === 'language') {
+    changeLanguage(input.value === 'en' ? 'en' : 'de')
+    options()
+    popup.querySelector<HTMLElement>('[data-key="language"]')?.focus()
+  }
+}
+function changeLanguage(language: 'de' | 'en') {
+  save.language = language
+  preferences()
+  persist()
+  if (!game) home()
+  else if (isLow(game.run)) {
+    controls?.setLanguage(english())
+    scene?.setLanguage(english())
+    const viewport = el('.viewport')
+    viewport.lang = save.language
+    const pauseButton = el('[data-act="pause"]')
+    pauseButton.ariaLabel = pauseButton.title = tr('Pause', 'Pause')
+    const radio = viewport.querySelector('.low-radio')
+    if (radio) radio.innerHTML = lowRadioText(game.run.stage)
+  }
 }
 function stop() {
   cancelAnimationFrame(raf)
@@ -192,6 +249,7 @@ function resume() {
   raf = requestAnimationFrame(frame)
 }
 const idle = { axis: 0, held: false, jump: false, fire: false, dash: false, drop: false }
+const lowMusic = [0, 1, 6, 3, 2, 0, 5, 7]
 function frame(stamp: number) {
   const g = game
   if (!g || !scene || !controls || popup.open) return
@@ -209,8 +267,22 @@ function frame(stamp: number) {
     return
   }
   scene.draw(delta, save.reduced)
+  if (save.fps || save.debug) {
+    diagnostics.frame(stamp)
+    if (save.debug)
+      diagnostics.updateTelemetry({
+        dt: delta,
+        room: isLow(g.run) ? roomName(g.run.stage, english()) : names[g.run.stage],
+        actors: { enemies: g.enemies.length, shots: g.shots.length },
+        position: { x: g.player.x, y: g.player.y },
+        hp: g.run.hp,
+        boss: g.boss,
+      })
+  }
+  const low = isLow(g.run)
+  if (low && g.time >= 7) screen.querySelector('.low-radio')?.remove()
   audio.mood(
-    isTide(g.run) ? g.run.stage - 4 : g.boss ? 4 : g.zone + 1,
+    low ? lowMusic[g.run.stage - 12] : isTide(g.run) ? g.run.stage - 4 : g.boss ? 4 : g.zone + 1,
     g.boss ? 1 : Math.min(1, 0.3 + g.chain * 0.25 + (g.player.fired > 0 ? 0.35 : 0)),
   )
   if (g.end) {
@@ -223,11 +295,11 @@ function countEchoes() {
   return recordings.filter((_, i) => save.echoes & (1 << i)).length
 }
 function chart(stage: number) {
-  if (stage >= 9)
+  if (stage >= 9 && stage <= 11)
     return (
       '<div class="chart tide-chart">' +
       names
-        .slice(9)
+        .slice(9, 12)
         .map(
           (name, i) =>
             `<span class="${stage === 9 + i ? 'now' : stage > 9 + i ? 'seen' : ''}">${i === 2 ? '✦' : '◆'}<small>${name}</small></span>`,
@@ -302,12 +374,22 @@ function journal() {
       '<h3>Empfangene Funksprüche</h3>' +
       chapters +
       btn('close', 'back', 'Zurück'),
-    game ? pause : dismiss,
+    game ? pause : archive,
     'wide',
   )
 }
 function travel(g: World) {
   const passage = g.passage
+  if (passage === 'low') {
+    const { stage, visited } = g.run
+    const previousRooms = [...visited]
+    const next = travelLow(g)
+    if (next === g) return resume()
+    save.lowTutorials |= tutorialBit(stage)
+    audio.play('checkpoint')
+    mount(next, !previousRooms.includes(next.run.stage))
+    return
+  }
   g.passage = ''
   const r = g.run
   if (passage === 'enter') {
@@ -354,38 +436,66 @@ function travel(g: World) {
     mount(surface)
   }
 }
-function mount(g: World) {
+function lowRadioText(stage: number) {
+  return `<b>IVA</b> ${story(stage, english())}`
+}
+function mount(g: World, radio = true) {
   stop()
   controls?.destroy()
   popup.close()
   back = undefined
   game = g
-  if (isTide(g.run)) save.tideActive = g
+  const low = isLow(g.run)
+  if (low) save.lowActive = g
+  else if (isTide(g.run)) save.tideActive = g
   else save.active = g
+  const first = low && !(save.lowTutorials & tutorialBit(g.run.stage))
   document.body.classList.add('playing')
-  screen.innerHTML = `<div class="viewport"><canvas width="480" height="270" aria-label="Echolight"></canvas>
+  screen.innerHTML = `<div class="viewport${low ? ' low-viewport' : ''}" data-tutorial="${first ? 'on' : 'off'}" lang="${low ? save.language : 'de'}"><canvas width="480" height="270" aria-label="Echolight"></canvas>
  <div class="hud">
   <section class="health"><div class="hearts"></div><div class="charge"><i></i></div><span class="boost"></span></section>
   <section class="where"><strong></strong><div class="progress"><i></i></div></section>
   <section class="money">${icon('gold')}<b></b></section>
   ${square('pause', 'pause', 'Pause')}
  </div>
- <button data-act="swap" aria-label="Waffe wechseln" class="arm"></button>
+ <button data-act="swap" aria-label="${low ? tr('Waffe wechseln', 'Switch weapon') : 'Waffe wechseln'}" class="arm"></button>
+ ${first && radio && !g.end && g.time < 1 ? `<div class="low-radio" role="status">${lowRadioText(g.run.stage)}</div>` : ''}
  ${g.run.stage === 0 && !g.vault && g.time < 1 ? '<div class="radio"><b>··· ━ &nbsp; IVA</b> &nbsp; LUX? Hörst du mich?</div>' : ''}
  <div class="tip"></div></div>`
-  controls = new Controls(screen)
-  scene = new Scene(g, el('.viewport'))
+  controls = new Controls(screen, low && english())
+  if (low) {
+    const ability = lowAbilities(g.run)
+    controls.setAvailability({ fire: ability.pulse, dash: ability.dash, drop: true })
+  }
+  scene = new Scene(g, el('.viewport'), low && english())
   scene.draw(0, save.reduced)
   audio.pause(false)
-  if (!isTide(g.run)) save.furthest = Math.max(save.furthest, g.run.stage + 1)
+  if (!low && !isTide(g.run)) save.furthest = Math.max(save.furthest, g.run.stage + 1)
   persist()
-  if (g.end === 'clear' && g.run.stage === 8) finalChoice()
+  diagnostics.log(`${low ? 'Low Signal' : isTide(g.run) ? 'Black Tide' : tr('Kampagne', 'Campaign')} · ${low ? roomName(g.run.stage, english()) : names[g.run.stage]}`)
+  if (low && g.end) lowResult(g)
+  else if (g.end === 'clear' && g.run.stage === 8) finalChoice()
   else if (g.end === 'clear') choose(g)
   else {
     if (g.boss) audio.play('boss')
     else if (isTide(g.run) && !g.time) audio.play('bell')
     resume()
   }
+}
+function newLow() {
+  mount(startLow(Math.floor(Math.random() * 4294967296)))
+}
+function lowConfirm() {
+  const active = save.lowActive
+  if (!active) return newLow()
+  panel(
+    tr('Neues Spiel beginnen?', 'Start a new game?'),
+    `<p>${tr('Dein Spielstand in Low Signal wird überschrieben.', 'Your Low Signal save will be overwritten.')}</p>
+    <div class="stack">${btn('low-replace', 'restart', tr('Spielstand überschreiben', 'Overwrite save'))}${btn('close', 'back', tr('Abbrechen', 'Cancel'), 'primary')}</div>`,
+    dismiss,
+    'low-confirm',
+    true,
+  )
 }
 function start() {
   save.surface = null
@@ -395,11 +505,66 @@ function start() {
   r.tideWon = save.tideWins > 0
   mount(begin(r))
 }
+function lowPause(g: World) {
+  const r = g.run
+  const goal = r.low?.complete && r.stage === 16
+    ? tr('Die Glocke klingt. Jetzt kannst du die ungeöffneten Wege erkunden.', 'The bell is ringing. You can explore the routes you missed.')
+    : objective(r.stage, r.visited, english())
+  panel(
+    tr('Pause', 'Pause'),
+    `<p class="low-objective">${goal}</p>
+    <p class="small low-progress">${tr('Räume entdeckt', 'Rooms discovered')} ${r.visited.length}/${lowRoomCount} <span aria-hidden="true">·</span> ${clock(r.elapsed)}</p>
+    ${lowChart(r, english())}
+    <div class="low-pause-actions">
+      ${btn('close', 'play', tr('Weiterspielen', 'Resume'), 'primary')}
+      ${btn('home', 'back', tr('Speichern & Menü', 'Save & quit'))}
+      ${btn('low-log', 'crystal', tr('Funkbuch', 'Radio log'))}
+      ${btn('low-help', 'hint', tr('Steuerung', 'Controls'))}
+      ${btn('settings', 'gear', tr('Einstellungen', 'Settings'))}
+    </div>`,
+    dismiss,
+    'wide low-pause',
+    true,
+  )
+}
+function lowLog(g: World) {
+  const entries = [...g.run.visited].reverse().map((stage) =>
+    `<article><h3>${roomName(stage, english())}</h3><p>${story(stage, english())}</p></article>`,
+  ).join('')
+  panel(
+    tr('Funkbuch', 'Radio log'),
+    entries + btn('close', 'back', tr('Zurück', 'Back'), 'primary'),
+    pause,
+    'wide',
+    true,
+  )
+}
+function lowHelp() {
+  panel(
+    tr('Steuerung', 'Controls'),
+    `<div class="keys">
+     <b>A D / ← →</b> ${tr('Laufen', 'Move')}
+     <b>${tr('Leertaste', 'Space')} / W</b> ${tr('Springen · länger halten für Höhe', 'Jump · hold to jump higher')}
+     <b>J / C</b> ${tr('Feuer halten', 'Hold to fire')}
+     <b>Q / E</b> ${tr('Waffe wechseln', 'Switch weapon')}
+     <b>Shift / K / X</b> Dash
+     <b>S / ↓</b> ${tr('Tür betreten · durch Stege fallen', 'Enter door · drop through platforms')}
+     <b>Esc / P</b> Pause
+   </div>
+   <p>${tr('Drücke in der Luft erneut auf Sprung, sobald der Luftsprung verfügbar ist. Dash reflektiert feindliche Schüsse.', 'Press jump again in midair once the air jump is available. Dash reflects enemy shots.')}</p>
+   <p class="small">${tr('Gamepad · Stick zum Laufen, A für Sprung, X für Feuer, B für Dash, Y für Waffenwechsel.', 'Gamepad · stick to move, A to jump, X to fire, B to dash, Y to switch weapons.')}</p>
+   ${btn('close', 'check', tr('Verstanden', 'Got it'), 'primary')}`,
+    pause,
+    'wide',
+    true,
+  )
+}
 function pause() {
   if (!game || game.end) return
   persist()
   audio.pause(true)
   const r = game.run
+  if (isLow(r)) return lowPause(game)
   panel(
     'Pause',
     `<p class="small">${isTide(r) ? trials[r.trial].name + ' · ' : ''}${names[r.stage]} · ${clock(r.elapsed)} · ${r.coins} Chips<br>${r.mods.map((i) => upgrades[i][0]).join(' · ')}</p>
@@ -435,7 +600,7 @@ function help() {
  <p>Schilde öffnen sich vor einem Schuss. Ein Dash oder die Lanze dringt sofort durch. Halte Abstand von orangefarbenen Minenrochen.</p>
  <p class="small">Gamepad im Lauf · Stick, A für Sprung, X für Feuer, B für Dash, Y für Waffenwechsel. Auf dem Handy empfehlen wir Querformat.</p>
  ${btn('close', 'check', 'Verstanden', 'primary')}`,
-    game ? pause : dismiss,
+    game ? pause : archive,
     'wide',
   )
 }
@@ -451,7 +616,7 @@ function workshop() {
   panel(
     'Werkstatt',
     `<p class="gold">${save.money} Chips</p><p class="small">Verbesserungen gelten dauerhaft ab dem nächsten Lauf. Gesammelte Chips werden am Laufende gutgeschrieben.</p><div class="stack">${list}${btn('close', 'back', 'Zurück')}</div>`,
-    dismiss,
+    game ? dismiss : archive,
     'wide',
   )
 }
@@ -468,7 +633,7 @@ function records() {
  </div><h3>Black Tide</h3><div class="keys"><b>Siege</b> ${save.tideWins} / ${save.tideAttempts} Läufe
  <b>Rekord</b> ${save.tideBest} Punkte
  ${trialIds.map((id) => '<b>' + trials[id].name + '</b> ' + (save.times[id] ? clock(save.times[id]) : '—')).join(' ')}</div><p>Im Sturm haben Gegner 35 % mehr Energie und greifen schneller an. Gilt für neue Läufe.</p>${btn('hard', 'spark', save.hard ? 'Sturm ausschalten' : 'Sturm einschalten', 'primary')}`,
-    dismiss,
+    archive,
   )
 }
 function bankRun(g: World) {
@@ -490,11 +655,20 @@ function bankRun(g: World) {
 function conclude(g: World) {
   controls?.reset()
   const won = g.end === 'clear'
+  const low = isLow(g.run)
   const pending = won && g.run.stage === 8 && save.echoes === fullSignal
-  if (!won) bankRun(g)
+  if (low) {
+    if (won) {
+      save.lowCompleted = true
+      save.lowTutorials |= tutorialBit(g.run.stage)
+    }
+    persist()
+    diagnostics.log(won ? tr('Die dritte Glocke klingt.', 'The third bell rings.') : tr('Signal verloren.', 'Signal lost.'))
+  } else if (!won) bankRun(g)
   else if (isLast(g.run) && !pending) finish(g)
   else persist()
-  audio.play(won ? (isLast(g.run) ? 'finish' : g.boss ? 'gold' : 'win') : 'lose')
+  if (low && won) audio.play('bell')
+  audio.play(won ? (low || isLast(g.run) ? 'finish' : g.boss ? 'gold' : 'win') : 'lose')
   const start = performance.now()
   function linger(ms: number) {
     if (g !== game) return
@@ -503,11 +677,29 @@ function conclude(g: World) {
       raf = requestAnimationFrame(linger)
       return
     }
-    if (won && !isLast(g.run)) choose(g)
+    if (low) lowResult(g)
+    else if (won && !isLast(g.run)) choose(g)
     else if (pending) finalChoice()
     else result(g, won)
   }
   raf = requestAnimationFrame(linger)
+}
+function lowResult(g: World) {
+  const won = g.end === 'clear'
+  audio.pause(true)
+  const text = won
+    ? tr('Die dritte Glocke klingt. Der Notaufzug bringt Iva nach oben. Sie kniet sich neben LUX und klopft auf seinen Helm. Drei kurze Schläge und ein langer.', 'The third bell rings. The emergency lift carries Iva to the surface. She kneels beside LUX and taps his helmet. Three short knocks and one long.')
+    : tr('Iva hält die Funkverbindung. LUX kann am Eingang dieses Raums neu beginnen.', 'Iva holds the channel open. LUX can retry from the entrance to this room.')
+  panel(
+    won ? tr('Der dritte Schlag', 'The third strike') : tr('Signal verloren', 'Signal lost'),
+    `<p class="transmission">${text}</p>
+    <p class="small">${roomName(g.run.stage, english())} · ${clock(g.run.elapsed)}</p>
+    <div class="stack">${won ? btn('low-explore', 'map', tr('Weiter erkunden', 'Keep exploring'), 'primary') : btn('low-retry', 'restart', tr('Raum erneut versuchen', 'Retry room'), 'primary')}
+    ${btn(won ? 'low-finish' : 'home', 'back', tr('Hauptmenü', 'Main menu'))}</div>`,
+    home,
+    'low-result',
+    true,
+  )
 }
 function finish(g: World) {
   if (isTide(g.run)) {
@@ -601,7 +793,7 @@ function act(a: string) {
     }
     return
   }
-  if (a.startsWith('mod-') && game?.end === 'clear') {
+  if (a.startsWith('mod-') && game?.end === 'clear' && !isLow(game.run)) {
     if (!isTide(game.run)) save.detour = null
     advance(game.run, Number(a.slice(4)))
     audio.play('upgrade')
@@ -609,6 +801,37 @@ function act(a: string) {
     return
   }
   switch (a) {
+    case 'low-new':
+      lowConfirm()
+      break
+    case 'low-continue':
+      if (save.lowActive) mount(save.lowActive)
+      break
+    case 'low-replace':
+      if (popup.open && popup.classList.contains('low-confirm')) newLow()
+      break
+    case 'low-retry':
+      if (game && isLow(game.run) && game.end === 'dead') mount(retryLow(game), false)
+      break
+    case 'low-explore':
+      if (game && isLow(game.run) && game.end === 'clear') mount(exploreLow(game), false)
+      break
+    case 'low-finish':
+      if (game && isLow(game.run) && game.end === 'clear') home()
+      break
+    case 'low-help':
+      if (game && isLow(game.run)) lowHelp()
+      break
+    case 'low-log':
+      if (game && isLow(game.run)) lowLog(game)
+      break
+    case 'archive':
+      archive()
+      break
+    case 'language':
+      changeLanguage(english() ? 'de' : 'en')
+      screen.querySelector<HTMLElement>('[data-act="language"]')?.focus()
+      break
     case 'tide':
       if (game) home()
       tideMenu()
@@ -684,7 +907,7 @@ function act(a: string) {
           (save.active || save.tideActive ? ' ab dem nächsten Lauf.' : ''),
       )
       persist()
-      home()
+      archive()
       break
     case 'sound':
       save.muted = !save.muted
@@ -695,7 +918,7 @@ function act(a: string) {
       const change = document.fullscreenElement
         ? document.exitFullscreen()
         : document.documentElement.requestFullscreen()
-      change.catch(() => notify('Vollbild ist hier nicht verfügbar.'))
+      change.catch(() => notify(tr('Vollbild ist hier nicht verfügbar.', 'Fullscreen is unavailable here.')))
     }
   }
 }
@@ -718,6 +941,7 @@ document.addEventListener('visibilitychange', () => {
 })
 document.addEventListener('keydown', (e) => {
   if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return
+  if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable], .diagnostics-console')) return
   if (popup.open) return
   if (!game && e.key === 'Enter' && document.activeElement === document.body) el('.big').click()
   if (game && (e.key === 'Escape' || e.code === 'KeyP')) {

@@ -23,8 +23,8 @@ export const tideScript = [
   'SIRENE hält den letzten Schlag in einer Druckkammer fest. Befreie den Ton, bevor die nächste Welle das Boot gegen den Deich wirft.',
   'Die dritte Glocke klingt. Das Boot dreht bei. Unter einer Plane sitzt ein Kind mit einer Blechdose am Ohr. »Drei«, sagt es. Am Kai hört Iva auf zu zählen.',
 ]
-export const isTide = (r: Run) => r.stage >= 9
-export const isLast = (r: Run) => r.stage === 8 || r.stage === 11
+export const isTide = (r: Run) => r.stage >= 9 && r.stage <= 11
+export const isLast = (r: Run) => r.stage === 8 || r.stage === 11 || r.stage === 19
 export function embark(save: Save, trial: Trial, seed: number) {
   const r = createRun(seed, save.rank, save.hard, save.echoes)
   r.tideWon = save.tideWins > 0

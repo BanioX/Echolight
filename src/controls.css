@@ -1,28 +1,54 @@
 .touch-pad {
-  --pad-size: clamp(48px, min(12vw, 16dvh), 84px);
-  --pad-gap: clamp(6px, 1.5vw, 14px);
   position: absolute;
+  z-index: 4;
+  inset: 0;
   display: none;
-  z-index: 2;
-  inset: auto max(2.5vw, env(safe-area-inset-right)) max(4dvh, env(safe-area-inset-bottom))
-    max(2.5vw, env(safe-area-inset-left));
-  pointer-events: none;
   justify-content: space-between;
+  pointer-events: none;
   user-select: none;
+  -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.touch-pad.touch-used {
-  display: flex;
+.touch-pad.touch-used { display: flex; }
+@media (any-pointer: coarse) { .touch-pad { display: flex; } }
+.touch-move-zone {
+  position: absolute;
+  inset: 0 50% 0 0;
+  pointer-events: auto;
+  touch-action: none;
 }
-@media (any-pointer: coarse) {
-  .touch-pad {
-    display: flex;
-  }
+.touch-stick-visual {
+  --stick-radius: clamp(72px, 19vw, 112px);
+  position: absolute;
+  display: none;
+  width: calc(var(--stick-radius) * 2);
+  height: calc(var(--stick-radius) * 2);
+  margin: calc(var(--stick-radius) * -1) 0 0 calc(var(--stick-radius) * -1);
+  border-radius: 50%;
+  background: #9feaff16;
+  border: 2px solid #c2efff4c;
+  box-sizing: border-box;
+  pointer-events: none;
 }
-.touch-pad > div {
-  position: relative;
+.touch-stick-visual.visible { display: block; }
+.touch-stick-visual i {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 35%; height: 35%;
+  margin: -17.5% 0 0 -17.5%;
+  border-radius: 50%;
+  background: #b5edff6b;
+  border: 2px solid #d9f7ffb0;
+  box-sizing: border-box;
+}
+.touch-actions {
+  position: absolute;
+  right: max(2.5vw, env(safe-area-inset-right));
+  bottom: max(4dvh, env(safe-area-inset-bottom));
   display: flex;
-  gap: var(--pad-gap);
+  align-items: flex-end;
+  gap: clamp(6px, 1.5vw, 14px);
+  pointer-events: none;
 }
 .touch-pad button {
   --accent: #b5edff;
@@ -30,107 +56,33 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: var(--pad-size);
-  height: var(--pad-size);
-  padding: 2px;
-  min-height: 0;
+  width: clamp(52px, min(12vw, 16dvh), 86px);
+  height: clamp(52px, min(12vw, 16dvh), 86px);
+  padding: 3px;
   flex-direction: column;
-  gap: 1px;
-  clip-path: polygon(
-    0 12%,
-    6% 12%,
-    6% 6%,
-    12% 6%,
-    12% 0,
-    88% 0,
-    88% 6%,
-    94% 6%,
-    94% 12%,
-    100% 12%,
-    100% 88%,
-    94% 88%,
-    94% 94%,
-    88% 94%,
-    88% 100%,
-    12% 100%,
-    12% 94%,
-    6% 94%,
-    6% 88%,
-    0 88%
-  );
-  background: linear-gradient(#282343cb 49%, #151127c7 50%);
+  gap: 2px;
+  clip-path: polygon(0 12%,6% 12%,6% 6%,12% 6%,12% 0,88% 0,88% 6%,94% 6%,94% 12%,100% 12%,100% 88%,94% 88%,94% 94%,88% 94%,88% 100%,12% 100%,12% 94%,6% 94%,6% 88%,0 88%);
+  background: linear-gradient(#282343e8 49%, #151127e8 50%);
   border: 2px solid var(--accent);
   color: var(--accent);
-  box-shadow:
-    inset 0 2px #f6f1ff33,
-    inset 0 -4px #09081988;
-  font-size: calc(var(--pad-size) * 0.145);
+  box-shadow: inset 0 2px #f6f1ff33, inset 0 -4px #09081988;
+  font: 700 clamp(8px, 1.7vw, 12px)/1.05 system-ui, sans-serif;
   text-transform: uppercase;
+  text-shadow: 0 1px #080719;
   pointer-events: auto;
   touch-action: none;
 }
-.touch-pad svg {
-  fill: currentColor;
-  width: 54%;
-  shape-rendering: crispEdges;
-  pointer-events: none;
-  filter: drop-shadow(0 2px #0a091a);
-}
-.touch-pad [data-control='left'] svg {
-  transform: rotate(-90deg);
-}
-.touch-pad [data-control='right'] svg {
-  transform: rotate(90deg);
-}
-.touch-pad [data-control='drop'] svg {
-  transform: rotate(180deg);
-}
-.touch-pad [data-control='fire'] {
-  --accent: #ffbd60;
-}
-.touch-pad [data-control='jump'] {
-  --accent: #49ffe1;
-}
-.touch-pad [data-control='dash'] {
-  --accent: #ec9eff;
-}
-.touch-pad [data-control='drop'],
-.touch-pad [data-control='dash'] {
-  position: absolute;
-  width: max(44px, var(--pad-size) * 0.86);
-  height: max(44px, var(--pad-size) * 0.86);
-  bottom: calc(100% + var(--pad-gap) * 0.75);
-  left: calc(50% - max(22px, var(--pad-size) * 0.43));
-}
-.touch-pad button.pressed {
-  color: #101128;
-  background: var(--accent);
-  border-color: #fff;
-  box-shadow: inset 0 4px #03002438;
-  filter: none;
-}
-.touch-pad button.pressed svg {
-  filter: none;
-}
+.touch-pad svg { fill: currentColor; width: 48%; shape-rendering: crispEdges; pointer-events: none; filter: drop-shadow(0 2px #0a091a); }
+.touch-pad [data-control='fire'] { --accent: #ffbd60; }
+.touch-pad [data-control='jump'] { --accent: #49ffe1; }
+.touch-pad [data-control='dash'] { --accent: #ec9eff; }
+.touch-pad [data-control='drop'] { --accent: #bce6ff; width: clamp(46px, min(10vw, 13dvh), 68px); height: clamp(46px, min(10vw, 13dvh), 68px); }
+.touch-pad [data-control='drop'] svg { transform: rotate(180deg); }
+.touch-pad button.pressed { color: #101128; background: var(--accent); border-color: #fff; box-shadow: inset 0 4px #03002438; filter: none; }
+.touch-pad button.pressed svg { filter: none; }
 @media (orientation: portrait) {
-  .touch-pad {
-    --pad-size: clamp(44px, min(19vw, 13dvh), 100px);
-    bottom: max(7dvh, env(safe-area-inset-bottom));
-  }
-  .touch-pad button {
-    background-color: #100f2b;
-  }
-}
-/* Keep the starting ledge visible to the right of the thumb. */
-@media (orientation: landscape) {
-  .touch-pad [data-control='drop'] {
-    left: 0;
-  }
-  .touch-pad [data-control='dash'] {
-    left: auto;
-    right: 0;
-  }
-  .touch-pad {
-    bottom: max(2.3dvh, env(safe-area-inset-bottom));
-  }
+  .touch-actions { right: max(2vw, env(safe-area-inset-right)); bottom: max(7dvh, env(safe-area-inset-bottom)); gap: clamp(4px, 1vw, 10px); }
+  .touch-pad button { width: clamp(48px, min(16vw, 10dvh), 76px); height: clamp(48px, min(16vw, 10dvh), 76px); }
+  .touch-pad [data-control='drop'] { width: clamp(44px, min(14vw, 9dvh), 64px); height: clamp(44px, min(14vw, 9dvh), 64px); }
+  .touch-stick-visual { --stick-radius: clamp(68px, 18vw, 94px); }
 }

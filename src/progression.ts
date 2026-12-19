@@ -12,7 +12,7 @@ export const names = [
   'Glockenriff',
   'Flutkammer',
 ]
-export const bosses = ['ANKER • 01', 'PYRA • 02', 'NOX • 03', 'SIRENE • 04']
+export const bosses = ['ANKER • 01', 'PYRA • 02', 'NOX • 03', 'SIRENE • 04', 'KLÖPPEL • 05']
 export const shop = [
   ['Panzerung', 'Ein zusätzliches Herz beim Start.', 'heart'],
   ['Impuls', 'Puls und Dash verursachen 10 % mehr Schaden.', 'pulse'],
@@ -36,6 +36,15 @@ export const upgrades = [
   ['Gegenstrom', 'Rückwürfe laden den Dash und geben 3 Sekunden Boost.', 'dash'],
   ['Notpanzer', 'Schild, sobald der nächste Treffer tödlich wäre.', 'crystal'],
 ] as const
+export type LowRoomProgress = { defeated: number[]; collected: number[]; shieldSpent?: boolean }
+export type LowProgress = {
+  rooms: Partial<Record<number, LowRoomProgress>>
+  entry: number | null
+  air: boolean
+  shield: boolean
+  seal: boolean
+  complete: boolean
+}
 export function createRun(seed: number, rank = [0, 0, 0], hard = false, echoes = 0) {
   const max = 6 + rank[0]
   return {
@@ -53,12 +62,15 @@ export function createRun(seed: number, rank = [0, 0, 0], hard = false, echoes =
     kills: 0,
     chain: 0,
     mods: [] as number[],
+    visited: [] as number[],
+    low: undefined as LowProgress | undefined,
     elapsed: 0,
     score: 0,
   }
 }
 export type Run = ReturnType<typeof createRun>
 export function offers(run: Run) {
+  if (run.low) return []
   let state = (run.seed + run.stage * 7159) >>> 0
   // Preserve the original campaign draws. Reserve one slot for a tide module while any remain.
   const available = upgrades.map((_, id) => id).filter((i) => !run.mods.includes(i))

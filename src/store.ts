@@ -26,9 +26,50 @@ function fresh() {
     tideAttempts: 0,
     times: { crossing: 0, race: 0, depth: 0 },
     active: null as World | null,
+    lowActive: null as World | null,
+    lowCompleted: false,
+    lowTutorials: 0,
+    language: 'de' as 'de' | 'en',
+    fps: false,
+    debug: false,
   }
 }
 export type Save = ReturnType<typeof fresh>
+const isRoom = (value: number) => Number.isInteger(value) && value >= 12 && value <= 19
+const isIndexList = (value: unknown) =>
+  Array.isArray(value) && value.every((index) => Number.isSafeInteger(index) && index >= 0)
+
+function readLow(value: unknown): World | null {
+  const g = value as World | undefined
+  const r = g?.run
+  const p = r?.low
+  if (
+    !g || !r || !p || !isRoom(r.stage) ||
+    !Array.isArray(r.visited) || !r.visited.every(isRoom) ||
+    !r.visited.includes(r.stage) || new Set(r.visited).size !== r.visited.length ||
+    (p.entry !== null && (!isRoom(p.entry) || !r.visited.includes(p.entry))) ||
+    typeof p.air !== 'boolean' || typeof p.shield !== 'boolean' || typeof p.seal !== 'boolean' ||
+    typeof p.complete !== 'boolean' || (g.end === 'clear' && !p.complete) ||
+    !p.rooms || typeof p.rooms !== 'object' || Array.isArray(p.rooms) ||
+    !Number.isSafeInteger(r.seed) || !Number.isFinite(r.hp) ||
+    !Number.isSafeInteger(r.max) || r.max < 1 || r.hp > r.max ||
+    !Number.isFinite(r.elapsed) || r.elapsed < 0 ||
+    ![0, 5, 6].includes(r.weapon) || !Array.isArray(r.mods) ||
+    !((g.end === '' && r.hp > 0) || g.end === 'dead' || (g.end === 'clear' && r.stage === 19)) ||
+    g.vault || !g.map || !Number.isFinite(g.map.width) ||
+    !Array.isArray(g.map.platforms) || !g.map.platforms.length ||
+    !Array.isArray(g.map.pickups) || !Array.isArray(g.map.spikes) || !Array.isArray(g.map.signs) ||
+    !g.player || !Number.isFinite(g.player.x) || !Number.isFinite(g.player.y) ||
+    !Array.isArray(g.shots) || !Array.isArray(g.events) || !Array.isArray(g.enemies)
+  ) return null
+  if (!Object.entries(p.rooms).every(([id, room]) =>
+    isRoom(Number(id)) && r.visited.includes(Number(id)) && room &&
+    isIndexList(room.defeated) && isIndexList(room.collected) &&
+    (room.shieldSpent === undefined || typeof room.shieldSpent === 'boolean'),
+  )) return null
+  return g
+}
+
 export function read() {
   const value = fresh()
   try {
@@ -55,10 +96,14 @@ export function read() {
       'fx',
     ] as const)
       if (Number.isSafeInteger(s[k]) && s[k] >= 0) value[k] = s[k]
-    for (const k of ['hard', 'muted', 'reduced'] as const) if (typeof s[k] === 'boolean') value[k] = s[k]
+    for (const k of ['hard', 'muted', 'reduced', 'lowCompleted', 'fps', 'debug'] as const)
+      if (typeof s[k] === 'boolean') value[k] = s[k]
     value.rank = s.rank
+    if (s.language === 'en') value.language = 'en'
+    if (Number.isSafeInteger(s.lowTutorials)) value.lowTutorials = s.lowTutorials & 255
     value.echoes = Number(s.echoes) & 7
     value.rescued = !!s.rescued
+    value.lowActive = readLow(s.lowActive)
     for (const id of trialIds) {
       const time = s.times?.[id]
       if (Number.isFinite(time) && time > 0) value.times[id] = time

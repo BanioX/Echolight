@@ -15,6 +15,16 @@ const zones = [
   { white: '#ffe4ff', glow: '#d895ff', edge: '#8651e6', dim: '#503680', plate: '#383461' },
 ]
 type Theme = (typeof zones)[number]
+const lowThemes: Theme[] = [
+  { white: '#e1f8f6', glow: '#a9e2dc', edge: '#5aabb0', dim: '#3d657c', plate: '#333956' },
+  { white: '#ffedce', glow: '#f3bc8e', edge: '#ae766a', dim: '#673f56', plate: '#574153' },
+  { white: '#ddffe9', glow: '#a4dfc1', edge: '#579d91', dim: '#366775', plate: '#354e5d' },
+  { white: '#e2f8ff', glow: '#9edbee', edge: '#528ea9', dim: '#3d6681', plate: '#334662' },
+  { white: '#ffe9ed', glow: '#e8b7d0', edge: '#a4719c', dim: '#694f7b', plate: '#534469' },
+  { white: '#f5eaff', glow: '#c9b4f9', edge: '#9b7cdc', dim: '#604c9a', plate: '#443462' },
+  { white: '#ffeecc', glow: '#ffc390', edge: '#c27c6b', dim: '#814857', plate: '#674255' },
+  { white: '#dffdf5', glow: '#97dfd1', edge: '#4b9c9e', dim: '#2e6175', plate: '#35465c' },
+]
 
 class Pen {
   constructor(
@@ -241,8 +251,8 @@ function plate(p: Pen, w: number, h: number, t: Theme, roll: Dice) {
   p.box(Math.floor(w / 2) - 3, h - 4, 6, 1, t.glow)
 }
 
-export function platform(ctx: Context, x: number, y: number, w: number, h: number, zone: number, seed: number) {
-  const t = zones[zone] ?? zones[0],
+export function platform(ctx: Context, x: number, y: number, w: number, h: number, zone: number, seed: number, lowStage?: number) {
+  const t = lowThemes[(lowStage ?? 0) - 12] ?? zones[zone] ?? zones[0],
     roll = random(seed)
   const p = new Pen(ctx, Math.round(x), Math.round(y))
   ctx.save()
@@ -350,11 +360,25 @@ const shell = [
   '....#ctm#....',
   '.....###.....',
 ]
+const air = [
+  '###...#...###',
+  '#wch..#..hcw#',
+  '#ccmh#w#hmcc#',
+  '.#ctm#w#mtc#.',
+  '.#ttb#w#btt#.',
+  '..#tm#c#mt#..',
+  '..#mm#c#mm#..',
+  '...#b#t#b#...',
+  '....##t##....',
+  '.....#c#.....',
+  '......#......',
+]
 const sprites: Record<Exclude<Pickup, 'coin'>, [string[], string]> = {
   gem: [gem, '#1ef7f2'],
   heart: [heart, '#ff336a'],
   battery: [battery, '#ff9922'],
   shell: [shell, '#3cb6ff'],
+  air: [air, '#73e7cd'],
 }
 const palette: Record<string, string> = {
   '#': ink,
@@ -365,6 +389,7 @@ const palette: Record<string, string> = {
   c: '#96fffa',
   m: '#0a9db8',
   b: '#2878cb',
+  h: '#4f9ab3',
   y: '#ffe445',
   a: '#ff8524',
 }

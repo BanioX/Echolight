@@ -2,11 +2,11 @@ export type Terrain = {
   width: number
   platforms: { x: number; y: number; w: number; h: number }[]
   spikes: { x: number; y: number; w: number }[]
-  pickups: { x: number; y: number; kind: 'coin' | 'heart' | 'gem' | 'battery' | 'shell' }[]
+  pickups: { x: number; y: number; kind: 'coin' | 'heart' | 'gem' | 'battery' | 'shell' | 'air'; id?: number }[]
   enemies: {
     x: number
     y: number
-    kind: 'crab' | 'pod' | 'drone' | 'wasp' | 'sentry' | 'sniper' | 'manta' | 'skater' | 'prism'
+    kind: 'crab' | 'pod' | 'drone' | 'wasp' | 'sentry' | 'sniper' | 'manta' | 'skater' | 'prism' | 'eel' | 'chime' | 'clapper'
     elite?: boolean
   }[]
   signs: { x: number; y: number; text: string }[]

@@ -1,0 +1,91 @@
+.diagnostics-fps,
+.diagnostics-launcher,
+.diagnostics-console {
+  position: fixed;
+  z-index: 20;
+  color: #e9f8ff;
+  background: #09091deF;
+  border: 1px solid #8ad8ff;
+  box-shadow: 0 2px 12px #0009;
+  font: 600 13px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.diagnostics-fps {
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  padding: 5px 8px;
+  pointer-events: none;
+}
+.diagnostics-launcher {
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(56px, calc(env(safe-area-inset-bottom) + 46px));
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.diagnostics-console {
+  bottom: max(8px, env(safe-area-inset-bottom));
+  right: max(8px, env(safe-area-inset-right));
+  width: min(480px, calc(100vw - 24px));
+  max-height: min(65dvh, 420px);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(60px, 1fr) auto;
+  padding: 9px;
+}
+.diagnostics-console[hidden], .diagnostics-fps[hidden], .diagnostics-launcher[hidden] { display: none; }
+.diagnostics-console header,
+.diagnostics-console form { display: flex; align-items: center; gap: 8px; }
+.diagnostics-console header { justify-content: space-between; }
+.diagnostics-console button {
+  min-height: 38px;
+  padding: 6px 10px;
+  color: #f2fbff;
+  background: #292748;
+  border: 1px solid #9edfff;
+  font: inherit;
+}
+.diagnostics-console pre {
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+  padding: 8px;
+  color: #b6f9e9;
+  background: #030511;
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.diagnostics-console input {
+  min-width: 0;
+  flex: 1;
+  min-height: 38px;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  color: #f2fbff;
+  background: #030511;
+  border: 1px solid #8583ad;
+  font: inherit;
+}
+@media (orientation: portrait) and (any-pointer: coarse) {
+  .diagnostics-fps { top: max(8px, env(safe-area-inset-top)); bottom: auto; }
+  .diagnostics-launcher { top: max(42px, calc(env(safe-area-inset-top) + 36px)); bottom: auto; }
+  .diagnostics-console { top: max(8px, env(safe-area-inset-top)); bottom: auto; }
+}
+@media (orientation: landscape) and (any-pointer: coarse) {
+  .diagnostics-fps {
+    top: max(36px, calc(env(safe-area-inset-top) + 30px));
+    left: max(8px, env(safe-area-inset-left));
+    right: auto;
+    bottom: auto;
+  }
+  .diagnostics-launcher {
+    top: max(72px, calc(env(safe-area-inset-top) + 66px));
+    left: max(8px, env(safe-area-inset-left));
+    right: auto;
+    bottom: auto;
+  }
+  .diagnostics-console {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: auto;
+    bottom: auto;
+  }
+}
