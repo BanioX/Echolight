@@ -83,7 +83,7 @@ class Pixels {
   }
 }
 
-export type Pose = 'idle' | 'run' | 'up' | 'fall' | 'dash' | 'fire'
+export type Pose = 'idle' | 'run' | 'up' | 'fall' | 'dash' | 'fire' | 'climb'
 
 const helmet = [
   '....kkkkkkkkk..',
@@ -127,15 +127,18 @@ export function hero(ctx: Ctx, x: number, y: number, facing: number, pose: Pose,
 
   function leg(near: boolean) {
     const sign = near ? 1 : -1
-    const [dx, lift] = run
-      ? stride[(step + (near ? 0 : 4)) % 8]
-      : dash
-        ? [-6 + sign * 3, 1 + sign]
-        : up
-          ? [sign * 4, near ? 4 : 1]
-          : fall
-            ? [-sign * 3, near ? 0 : 2]
-            : [-sign * 2, 0]
+    const [dx, lift] =
+      pose === 'climb'
+        ? [3, step < 4 === near ? 6 : 0]
+        : run
+          ? stride[(step + (near ? 0 : 4)) % 8]
+          : dash
+            ? [-6 + sign * 3, 1 + sign]
+            : up
+              ? [sign * 4, near ? 4 : 1]
+              : fall
+                ? [-sign * 3, near ? 0 : 2]
+                : [-sign * 2, 0]
     const yy = -3 - lift
     p.line(-sign * 2, hip, dx, yy, 'k', 2)
     p.line(-sign * 2, hip, dx, yy, near ? 'l' : 'b', 1)
@@ -177,8 +180,11 @@ export function hero(ctx: Ctx, x: number, y: number, facing: number, pose: Pose,
     p.box(dx, dy, 1, i > length - 2 ? 1 : 2, 'f')
     if (i % 6 < 3) p.box(dx, dy, 1, 1, 'p')
   }
-  const handX = pose === 'fire' ? 9 : dash || up ? -8 : fall ? -9 : -4 - swing
-  const handY = hip - (pose === 'fire' ? 5 : fall ? 6 : dash ? 3 : up ? 2 : Math.abs(swing) >> 1)
+  const handX = pose === 'climb' ? 5 : pose === 'fire' ? 9 : dash || up ? -8 : fall ? -9 : -4 - swing
+  const handY =
+    pose === 'climb'
+      ? hip - (step < 4 ? 10 : 3)
+      : hip - (pose === 'fire' ? 5 : fall ? 6 : dash ? 3 : up ? 2 : Math.abs(swing) >> 1)
   p.line(lean - 4, hip - 5, handX, handY, 'k', 2)
   p.line(lean - 4, hip - 5, handX, handY, 'l', 1)
   p.box(lean - 5, hip - 6, 3, 2, 'w')
@@ -668,6 +674,46 @@ export function foe(
   const p = new Pixels(ctx, flash)
   const f = Math.floor(t * (kind === 'wasp' ? 24 : 10)) & 3
   switch (kind) {
+    case 'sentry':
+      pod(p, f, charge)
+      // Split the ceramic shell for a few frames before the salvo.
+      for (const sign of [-1, 1]) {
+        const y = sign * (5 + Math.round(charge * 9))
+        p.box(6, y - 5, 7, 11, 'k')
+        p.box(7, y - 4, 5, 9, 'a')
+        p.box(10, y - 4, 2, 9, 'c')
+        p.box(8, y - 2, 2, 4, 'w')
+      }
+      break
+    case 'sniper':
+      p.pair(() => {
+        p.line(2, -3, 11, -8, 'k', 2)
+        p.line(3, -3, 11, -8, 'z', 1)
+        p.line(3, 2, 8, 6, 'k', 1)
+        p.box(7, 5, 3, 2, 'm')
+      })
+      p.disc(0, 0, 8, 'k')
+      p.disc(0, 0, 6, 'v')
+      p.box(0, -2, 14, 5, 'k')
+      p.box(4, 0, 10, 1, 'p')
+      p.disc(0, 0, 4, 'f')
+      p.disc(1, 0, 2, charge ? 'w' : 'y')
+      if (charge) p.disc(14, 0, Math.round(3 * charge), 'w')
+      break
+    case 'manta':
+      p.pair(() => {
+        p.line(4, 1, 14, f < 2 ? -6 : 5, 'k', 3)
+        p.line(4, 1, 14, f < 2 ? -6 : 5, 'r', 2)
+        p.line(5, -1, 14, f < 2 ? -8 : 3, 'o', 1)
+        p.line(4, 6, 7, 11, 'p')
+      })
+      p.disc(0, 0, 9, 'k')
+      p.disc(0, 0, 7, 'x')
+      p.disc(0, 0, 5, 'o')
+      p.disc(0, 0, 3, charge ? 'w' : 'y')
+      p.box(-1, -3, 2, 5, 'k')
+      p.box(-1, 3, 2, 1, 'k')
+      break
     case 'crab':
       crab(p, f, charge)
       break

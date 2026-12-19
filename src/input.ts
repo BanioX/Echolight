@@ -7,9 +7,11 @@ export type Input = {
   dash: boolean
   fire: boolean
   drop: boolean
+  swap: boolean
 }
 
 const bindings = {
+  swap: ['KeyQ', 'KeyE'],
   left: ['ArrowLeft', 'KeyA'],
   right: ['ArrowRight', 'KeyD'],
   jump: ['Space', 'ArrowUp', 'KeyW'],
@@ -21,17 +23,19 @@ type Action = keyof typeof bindings
 const actions = Object.keys(bindings) as Action[]
 const keys = new Map(actions.flatMap((a) => bindings[a].map((code) => [code, a] as const)))
 const labels = {
+  swap: 'Waffe wechseln',
   left: 'Links',
   right: 'Rechts',
   jump: 'Sprung',
   fire: 'Angriff',
   dash: 'Dash',
-  drop: 'Absteigen',
+  drop: 'Absteigen oder Sturzschlag',
 }
 
 // Original 16-pixel symbols. The direction keys rotate the same arrow.
 const arrow = 'M7 2h2v2h2v2h2v2h2v2h-5v4H6v-4H1V8h2V6h2V4h2Z'
 const symbols: Record<Action, string> = {
+  swap: arrow,
   left: arrow,
   right: arrow,
   jump: arrow,
@@ -167,6 +171,7 @@ export class Controls {
     const down = (i: number) => !!pad?.buttons[i]?.pressed
     const x = pad?.axes[0] ?? 0
     const state = {
+      swap: down(3),
       left: down(14) || x < -0.35,
       right: down(15) || x > 0.35,
       jump: down(0),
@@ -191,6 +196,7 @@ export class Controls {
     const active = new Set(this.sources.values())
     const input: Input = {
       axis: active.has('left') === active.has('right') ? 0 : active.has('right') ? 1 : -1,
+      swap: this.pending.has('swap'),
       jump: this.pending.has('jump'),
       held: active.has('jump'),
       fire: active.has('fire') || this.pending.has('fire'),

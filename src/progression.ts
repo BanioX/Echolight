@@ -30,10 +30,12 @@ export const upgrades = [
   ['Schub', 'Puls und Dash sind 25 % stärker.', 'spark'],
   ['Zeitkern', 'Feindliche Schüsse fliegen 25 % langsamer.', 'daily'],
 ] as const
-export function createRun(seed: number, rank = [0, 0, 0], hard = false) {
+export function createRun(seed: number, rank = [0, 0, 0], hard = false, echoes = 0) {
   const max = 6 + rank[0]
   return {
     seed,
+    echoes,
+    weapon: 0,
     rank: [...rank],
     hard,
     stage: 0,

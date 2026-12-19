@@ -3,7 +3,12 @@ export type Terrain = {
   platforms: { x: number; y: number; w: number; h: number }[]
   spikes: { x: number; y: number; w: number }[]
   pickups: { x: number; y: number; kind: 'coin' | 'heart' | 'gem' }[]
-  enemies: { x: number; y: number; kind: 'crab' | 'pod' | 'drone' | 'wasp'; elite?: boolean }[]
+  enemies: {
+    x: number
+    y: number
+    kind: 'crab' | 'pod' | 'drone' | 'wasp' | 'sentry' | 'sniper' | 'manta'
+    elite?: boolean
+  }[]
   signs: { x: number; y: number; text: string }[]
 }
 
@@ -275,6 +280,12 @@ export function terrain(stage: number, seed: number): Terrain {
     const w = fixed ? width : width + roll(7) * 2
     return { x, y, w, h: y < 176 ? 18 : 270 - y }
   })
+  if (stage % 3 === 1) {
+    // One uninterrupted climb after the entry platform.
+    const tower = platforms[1]
+    tower.y = 91 + zone * 4
+    tower.h = 270 - tower.y
+  }
   const final = platforms[platforms.length - 1]
   const width = final.x + final.w
   const floor = (x: number) => platforms.find((p) => p.x <= x && x < p.x + p.w)!.y
@@ -338,6 +349,12 @@ export function terrain(stage: number, seed: number): Terrain {
   patrol(width - 152, stage % 2 === 0 ? 'crab' : 'pod', true)
   enemies.push({ x: width - 206, y: 110, kind: zone === 2 ? 'wasp' : 'drone' })
 
+  if (stage > 0) {
+    enemies.push({ kind: 'sniper', x: width - 316, y: 79 })
+    const unit = enemies.find((e) => e.kind === 'pod' && !e.elite)
+    if (unit) unit.kind = 'sentry'
+    if (zone > 0) enemies.push({ kind: 'manta', x: zone === 1 ? 620 : 760, y: 59 })
+  }
   // The gate's support is always the last entry, even below arena shelves.
   platforms.sort((a, b) => a.x + a.w - (b.x + b.w))
   return { width, platforms, pickups, spikes, enemies, signs: course.signs.map((s) => ({ ...s })) }

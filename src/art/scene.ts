@@ -1,7 +1,9 @@
 import { type World, type Effect, gateOpen, dashTime, clamp } from '../game'
+import { gallery, drawRoutes } from './vault'
+import { arms, recordings, atHatch, hasHatch, hatchX, recovered } from '../depths'
 import { hero, foe } from './actors'
 import { gate, loot, platform, spikes } from './tiles'
-import atlas from './worlds.png'
+import atlas from './worlds.webp'
 import { audio } from '../audio'
 import { names, bosses } from '../progression'
 
@@ -47,6 +49,7 @@ export class Scene {
   private bar: HTMLElement
   private coins: HTMLElement
   private tip: HTMLElement
+  private weapon: HTMLElement
   private boost: HTMLElement
   private lastHp = -1
   private prevTip = ''
@@ -62,6 +65,7 @@ export class Scene {
     const f = this.floor.getContext('2d')!
     g.map.platforms.forEach((p) => platform(f, p.x, p.y, p.w, p.h, g.zone, g.run.seed + p.x))
     g.map.spikes.forEach((s) => spikes(f, s.x, s.y, s.w))
+    this.weapon = root.querySelector('.arm')!
     this.hud = root.querySelector('.hud')!
     this.hearts = root.querySelector('.hearts')!
     this.charge = root.querySelector('.charge i')!
@@ -69,9 +73,11 @@ export class Scene {
     this.coins = root.querySelector('.money b')!
     this.tip = root.querySelector('.tip')!
     this.boost = root.querySelector('.boost')!
-    this.hud.querySelector('strong')!.textContent = g.boss
-      ? bosses[g.zone]
-      : String(g.run.stage + 1).padStart(2, '0') + ' · ' + names[g.run.stage]
+    this.hud.querySelector('strong')!.textContent = g.vault
+      ? recordings[g.zone].name
+      : g.boss
+        ? bosses[g.zone]
+        : String(g.run.stage + 1).padStart(2, '0') + ' · ' + names[g.run.stage]
     this.hud.classList.toggle('boss', g.boss)
   }
   private status() {
@@ -99,15 +105,38 @@ export class Scene {
             : ''
     if (this.boost.textContent !== power) this.boost.textContent = power
     const touch = matchMedia('(any-pointer:coarse)').matches
+    const gun = arms[r.weapon]
+    if (this.weapon.textContent !== gun.name) {
+      this.weapon.textContent = gun.name
+      this.weapon.style.color = gun.color
+      this.weapon.ariaLabel = gun.name + ' · Waffe wechseln'
+    }
     let tip = ''
-    if (!boss && map.width - p.x < 390) tip = gateOpen(this.g) ? 'Tor offen  →' : 'Besiege den markierten Wächter'
+    const g = this.g
+    if (g.vault)
+      tip =
+        p.x < 66
+          ? '↓ Zurück  ·  Halte Richtung Wand zum Klettern'
+          : p.x > map.width - 195
+            ? 'Über dem Siegel springen, dann ↓'
+            : 'Finde das Bodensiegel rechts'
+    else if (atHatch(g) && !recovered(g))
+      tip = gateOpen(g) ? '↓ Kammer betreten' : 'Luke gesperrt · Wächter rechts'
+    else if (hasHatch(g) && !recovered(g) && gateOpen(g) && p.x > hatchX(g)) tip = '← Luke offen    ·    Tor →'
+    else if (!boss && map.width - p.x < 390)
+      tip = gateOpen(this.g) ? 'Tor offen  →' : 'Besiege den markierten Wächter'
     else if (r.stage === 0) {
       if (p.x < 160) tip = touch ? 'Laufen  ·  2× Sprung' : 'A D  Laufen    ·    2× Leertaste  Springen'
       else if (p.x < 490) tip = touch ? 'Angriff halten  ·  Zielautomatik' : 'J halten  ·  Puls mit Zielautomatik'
       else if (p.x < 840)
         tip = touch ? 'Dash durch Gegner lädt ihn neu' : 'Shift  ·  Dash durch Gegner lädt ihn neu'
-      else if (p.x < 1120) tip = 'Kristalle beschleunigen deinen Puls'
-    } else if (r.stage === 1 && p.x < 290) tip = 'Dash lenkt feindliche Schüsse zurück'
+      else if (p.x < 1120) tip = touch ? 'Waffenname antippen · Wechsel' : 'Q · Waffe wechseln'
+      else if (p.x < 1380) tip = 'Im Sprung ↓ für Sturzschlag'
+    } else if (r.stage % 3 === 1 && p.x < 290) tip = 'Richtung Wand halten · Sprung stößt ab'
+    else if (enemies.some((e) => e.kind === 'sentry' && Math.abs(p.x - e.x) < 150))
+      tip = 'Gegen Schilde · Dash oder Lanze'
+    else if (enemies.some((e) => e.kind === 'manta' && Math.abs(p.x - e.x) < 150))
+      tip = 'Minenrochen · Abstand halten'
     if (tip !== this.prevTip) {
       this.tip.textContent = tip
       this.prevTip = tip
@@ -143,7 +172,8 @@ export class Scene {
     fog.addColorStop(1, '#07051eac')
     c.fillStyle = fog
     c.fillRect(0, 95, 480, 175)
-    if (!reduced) {
+    if (g.vault) gallery(c, g, cam, reduced ? 0 : t)
+    if (!reduced && !g.vault) {
       c.fillStyle = ['#a2e4ff', '#ffac59', '#f2abff'][g.zone]
       for (let i = 0; i < 65; i++) {
         c.globalAlpha = 0.46 + 0.36 * Math.sin(t * 1.8 + i)
@@ -156,7 +186,8 @@ export class Scene {
     const jitter = () => (reduced ? 0 : Math.round((Math.random() * 2 - 1) * this.shake))
     c.translate(-cam + jitter(), jitter())
     c.drawImage(this.floor, cam, 0, 480, 270, cam, 0, 480, 270)
-    if (!g.boss) gate(c, m.width - 42, m.platforms[m.platforms.length - 1].y, gateOpen(g), t)
+    drawRoutes(c, g, reduced ? 0 : t)
+    if (!g.boss && !g.vault) gate(c, m.width - 42, m.platforms[m.platforms.length - 1].y, gateOpen(g), t)
     for (const o of m.pickups) if (o.x >= cam - 13 && o.x < cam + 494) loot(c, o.kind, o.x, o.y, t + o.x * 0.02)
     for (const s of m.signs)
       if (s.x > cam + 30 && s.x < cam + 450 && Math.abs(p.x - s.x) > 44) label(c, s.text, s.x, s.y, mint)
@@ -202,7 +233,7 @@ export class Scene {
     for (const s of g.shots) {
       const x = Math.round(s.x),
         y = Math.round(s.y)
-      const col = s.hostile ? '#ff3556' : s.echo ? '#dd87ff' : mint
+      const col = s.gun ? arms[s.gun].color : s.hostile ? '#ff3556' : s.echo ? '#dd87ff' : mint
       glow(c, x, y, 11, col)
       if (s.hostile) {
         c.fillStyle = '#490d37'
@@ -216,7 +247,7 @@ export class Scene {
         c.translate(x, y)
         c.rotate(Math.atan2(s.vy, s.vx))
         c.fillStyle = col
-        c.fillRect(-8, -2, 12, 4)
+        c.fillRect(s.gun === 2 ? -19 : -8, -2, s.gun === 2 ? 24 : 12, 4)
         c.fillStyle = 'white'
         c.fillRect(-5, -1, 9, 2)
         c.restore()
@@ -229,11 +260,23 @@ export class Scene {
       hero(c, q.x, q.y, q.face, 'dash', t, true)
     }
     c.globalAlpha = 1
+    if (p.wall) {
+      for (let i = 0; i < 4; i++) {
+        c.fillStyle = mint
+        c.fillRect(Math.round(p.x + p.wall * 6), Math.floor(p.y - 14 + ((i * 6 + t * 40) % 25)), 2, 3)
+      }
+    }
+    if (p.diving) {
+      glow(c, p.x, p.y, 27, gold)
+      c.fillStyle = gold
+      for (let i = -1; i <= 1; i++) c.fillRect(Math.round(p.x + i * 7), Math.round(p.y - 36), 2, 30)
+    }
     if (g.shield) circle(c, p.x, p.y - 12, 19, mint)
     if (g.fury > 0) glow(c, p.x, p.y - 12, 22, mint)
     if (p.inv > 0 && p.dash <= 0 && !reduced) c.globalAlpha = 0.56 + 0.3 * Math.cos(t * 33)
-    const pose =
-      p.dash > 0
+    const pose = p.wall
+      ? 'climb'
+      : p.dash > 0
         ? 'dash'
         : p.ground < 0
           ? p.vy < 0
@@ -265,7 +308,11 @@ export class Scene {
         circle(c, f.x, f.y, Math.min(1, a * 4) * size, col)
       }
       if (k === 'heal') label(c, '+ HP', Math.round(f.x), Math.round(f.y - 13 * a), mint)
-      if (!reduced && k !== 'shot' && k !== 'enemy') {
+      if (k === 'impact' && a < 0.23) {
+        c.fillStyle = gold
+        c.fillRect(f.x - 210 * a, f.y - 4, 420 * a, 3)
+      }
+      if (!reduced && !['scatter', 'shot', 'lance', 'enemy'].includes(k)) {
         c.fillStyle = col
         for (let i = 0; i < (k === 'kill' ? 28 : 7); i++) {
           const angle = i * 2.4,

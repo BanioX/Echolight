@@ -1,11 +1,29 @@
 import type { Sound } from './audio'
+import { chamber, atHatch, recovered, sealX } from './depths'
 import { terrain } from './terrain'
 import type { Run } from './progression'
 
 export const dt = 1 / 120
-export type Input = { axis: number; jump: boolean; held: boolean; dash: boolean; fire: boolean; drop: boolean }
+export type Input = {
+  axis: number
+  jump: boolean
+  held: boolean
+  dash: boolean
+  fire: boolean
+  drop: boolean
+  swap?: boolean
+}
 export type Point = { x: number; y: number }
-type Shot = Point & { vx: number; vy: number; life: number; power: number; hostile: boolean; echo: boolean }
+export type Shot = Point & {
+  vx: number
+  vy: number
+  life: number
+  power: number
+  hostile: boolean
+  echo: boolean
+  gun?: number
+  struck?: number[]
+}
 export type Enemy = Point & {
   kind: string
   elite: boolean
@@ -35,7 +53,19 @@ function enemy(kind: string, x: number, y: number, elite: boolean, boss: boolean
   const hp =
     (boss
       ? [76, 118, 170][Math.floor(run.stage / 3)]
-      : (elite ? 14 : kind === 'pod' ? 5 : kind === 'crab' ? 3 : 2) +
+      : (elite
+          ? 14
+          : kind === 'sentry'
+            ? 8
+            : kind === 'sniper'
+              ? 4
+              : kind === 'manta'
+                ? 6
+                : kind === 'pod'
+                  ? 5
+                  : kind === 'crab'
+                    ? 3
+                    : 2) +
         Math.floor(run.stage / 3) * (elite ? 4 : 1)) * (run.hard ? 1.35 : 1)
   return {
     kind,
@@ -60,15 +90,21 @@ function enemy(kind: string, x: number, y: number, elite: boolean, boss: boolean
     vy: 0,
   }
 }
-export function begin(run: Run) {
-  const map = terrain(run.stage, run.seed)
+export function begin(run: Run, vault = false) {
+  const map = vault ? chamber(Math.floor(run.stage / 3)) : terrain(run.stage, run.seed)
   const boss = run.stage % 3 === 2,
     zone = Math.floor(run.stage / 3)
   const enemies = map.enemies.map((e) => enemy(e.kind, e.x, e.y, !!e.elite, false, run))
+  if (run.hard && !boss && !vault) {
+    enemies.push(enemy('manta', 484, 56, false, false, run))
+    enemies.push(enemy('sniper', map.width - 740, 66, false, false, run))
+  }
   if (boss) enemies.push(enemy(['warden', 'serpent', 'core'][zone], 350, 91, true, true, run))
   const y = map.platforms[0].y
   return {
     run,
+    vault,
+    passage: '' as '' | 'enter' | 'exit' | 'relic',
     map,
     boss,
     zone,
@@ -102,6 +138,9 @@ export function begin(run: Run) {
       respawn: 38,
       respawnY: y,
       fired: 0,
+      wall: 0,
+      kick: 0,
+      diving: false,
     },
   }
 }
@@ -120,7 +159,9 @@ function hurt(g: World, from: number, pit = false) {
   if (!pit && (p.inv > 0 || p.dash > 0)) return
   if (g.shield) g.shield = false
   else g.run.hp = Math.max(0, g.run.hp - 1)
-  p.inv = 1.45
+  p.inv = g.run.hard ? 0.9 : 1.15
+  p.diving = false
+  p.wall = 0
   p.vy = -134
   p.vx = Math.sign(p.x - from) * 134
   g.chain = 0
@@ -146,6 +187,7 @@ function damage(g: World, e: Enemy, n: number) {
     r.hp++
     emit(g, 'heal', g.player.x, g.player.y - 20)
   }
+  if (e.kind === 'manta') volley(g, e, 8, Math.PI / 4, 96, 0)
   if (e.elite) emit(g, 'checkpoint', e.x, e.y)
   if (e.boss) {
     g.end = 'clear'
@@ -166,7 +208,7 @@ function nearest(g: World, x: number, y: number, range: number, ignore?: Enemy) 
 }
 function shot(g: World, x: number, y: number, angle: number, speed: number, hostile: boolean, echo = false) {
   const v = speed * (hostile && has(g, 11) ? 0.75 : 1)
-  g.shots.push({
+  const projectile: Shot = {
     x,
     y,
     vx: v * Math.cos(angle),
@@ -175,7 +217,9 @@ function shot(g: World, x: number, y: number, angle: number, speed: number, host
     power: force(g) * (echo ? 0.67 : 1),
     hostile,
     echo,
-  })
+  }
+  g.shots.push(projectile)
+  return projectile
 }
 function shoot(g: World) {
   const p = g.player
@@ -184,11 +228,37 @@ function shoot(g: World) {
     dy = target ? target.y - p.y + 12 : 0
   const a = Math.atan2(dy, dx)
   if (Math.abs(dx) > 4 && Math.abs(p.vx) < 15) p.face = Math.sign(dx)
-  shot(g, p.x, p.y - 12, a, 400, false)
+  const gun = g.run.weapon
+  const spread = gun === 1
+  const lance = gun === 2
+  for (let i = spread ? -2 : 0; i <= (spread ? 2 : 0); i++) {
+    const s = shot(g, p.x, p.y - 12, a + i * 0.18, lance ? 635 : spread ? 355 : 400, false)
+    s.gun = gun
+    if (spread) {
+      s.life = 0.34
+      s.power *= 0.94
+    }
+    if (lance) {
+      s.life = 0.72
+      s.power *= 3.8
+      s.struck = []
+    }
+  }
   if (has(g, 0)) shot(g, p.x - 9 * Math.cos(a), p.y - 12 - 9 * Math.sin(a), a, 388, false, true)
-  emit(g, 'shot', p.x + 10 * Math.cos(a), p.y - 12 + 10 * Math.sin(a), Math.cos(a), Math.sin(a))
-  p.cool = 0.17 / (has(g, 4) ? 1.35 : 1) / (g.fury > 0 ? 1.6 : 1)
+  emit(
+    g,
+    lance ? 'lance' : spread ? 'scatter' : 'shot',
+    p.x + 10 * Math.cos(a),
+    p.y - 12 + 10 * Math.sin(a),
+    Math.cos(a),
+    Math.sin(a),
+  )
+  p.cool = (spread ? 0.53 : lance ? 0.65 : 0.185) / (has(g, 4) ? 1.35 : 1) / (g.fury > 0 ? 1.6 : 1)
   p.fired = 0.095
+}
+export function changeWeapon(g: World) {
+  g.run.weapon = (g.run.weapon + 1) % (g.run.echoes || g.run.stage >= 3 ? 3 : 2)
+  emit(g, 'switch', g.player.x, g.player.y - 12)
 }
 function movement(g: World, k: Input) {
   const p = g.player
@@ -204,9 +274,35 @@ function movement(g: World, k: Input) {
   p.cool -= dt
   p.fired -= dt
   p.drop -= dt
+  p.kick -= dt
+  if (k.swap) changeWeapon(g)
+  if (k.drop && p.ground >= 0 && ((g.vault && p.x < 66) || (atHatch(g) && gateOpen(g) && !recovered(g)))) {
+    g.passage = g.vault ? 'exit' : 'enter'
+    return
+  }
+  if (k.drop && p.ground < 0 && p.dash <= 0 && !p.diving) {
+    p.diving = true
+    p.vy = 490
+    p.buffer = 0
+    p.wall = 0
+    emit(g, 'dash', p.x, p.y)
+  }
+  if (p.wall && k.jump && !p.diving) {
+    p.kick = 0.145
+    p.vx = -p.wall * 184
+    p.face = -p.wall
+    p.vy = -269
+    p.air = 1 + Number(has(g, 5))
+    p.wall = 0
+    p.buffer = 0
+    k = { ...k, jump: false }
+    emit(g, 'double', p.x, p.y)
+  }
+  p.wall = 0
   if (k.jump) p.buffer = 0.135
-  if (k.axis && p.dash <= 0) p.face = k.axis
+  if (k.axis && p.dash <= 0 && p.kick <= 0) p.face = k.axis
   if (k.dash && p.ready <= 0 && p.dash <= 0) {
+    p.diving = false
     p.dash = 0.134
     p.ready = dashTime(g)
     p.vy = 0
@@ -233,7 +329,7 @@ function movement(g: World, k: Input) {
       p.y += 2
       p.coyote = 0
     }
-    if (p.buffer > 0 && (p.ground >= 0 || p.coyote > 0 || p.air > 0)) {
+    if (!p.diving && p.buffer > 0 && (p.ground >= 0 || p.coyote > 0 || p.air > 0)) {
       const aerial = p.ground < 0 && p.coyote <= 0
       if (aerial) p.air--
       p.vy = aerial ? -240 : -260
@@ -244,8 +340,8 @@ function movement(g: World, k: Input) {
       emit(g, aerial ? 'double' : 'jump', p.x, p.y)
     }
     if (p.vy < -193 && !k.held) p.vy = -193
-    p.vx = approach(clamp(p.vx, -158, 158), k.axis * 144, (p.ground >= 0 ? 1770 : 1250) * dt)
-    p.vy = Math.min(385, p.vy + 860 * dt)
+    if (p.kick <= 0) p.vx = approach(clamp(p.vx, -158, 158), k.axis * 144, (p.ground >= 0 ? 1770 : 1250) * dt)
+    p.vy = p.diving ? 490 : Math.min(385, p.vy + 860 * dt)
     if (k.fire && p.cool <= 0) shoot(g)
   }
   const oldX = p.x
@@ -261,8 +357,21 @@ function movement(g: World, k: Input) {
       p.vy = 0
       oldY = f.y
     } else {
-      p.x = left ? f.x - 5.1 : f.x + f.w + 5.1
+      p.x = left ? f.x - 5.02 : f.x + f.w + 5.02
       p.vx = 0
+      const side = left ? 1 : -1
+      if (k.axis === side && p.dash <= 0 && !p.diving && p.kick <= 0) {
+        p.wall = side
+        p.vy = Math.min(p.vy, -112)
+        p.air = 1 + Number(has(g, 5))
+        if (p.y - f.y <= 3) {
+          p.x += side * 7
+          p.y = f.y
+          oldY = p.y
+          p.vy = 0
+          p.wall = 0
+        }
+      }
     }
   }
   p.y = Math.max(38, p.y + p.vy * dt)
@@ -295,6 +404,15 @@ function movement(g: World, k: Input) {
         }
       }
     }
+  }
+  if (p.diving && p.ground >= 0) {
+    p.diving = false
+    p.ready = 0
+    g.freeze = 0.055
+    emit(g, 'impact', p.x, p.y)
+    emit(g, 'echo', p.x, p.y, 52)
+    if (g.vault && Math.abs(p.x - sealX(g)) <= 26 && p.y === 204) g.passage = 'relic'
+    for (const e of g.enemies) if (dist(e.x - p.x, e.y - p.y) < 54) damage(g, e, 6 * force(g))
   }
   if (!wasGrounded && p.ground >= 0) emit(g, 'jump', p.x, p.y, 0, 1)
   if (p.y > 278) {
@@ -356,6 +474,7 @@ function attack(g: World, e: Enemy) {
   const quick = (g.run.hard ? 0.8 : 1) * (low && e.boss ? 0.78 : 1)
   if (e.boss) {
     const i = e.phase++ % 3
+    if (g.run.hard && i !== 1) volley(g, e, 6, Math.PI / 3, 72, angle + 0.4)
     if (i === 2) {
       for (let j = -1; j <= 1; j++) shot(g, clamp(e.tx + j * 15, 4, 476), 14, Math.PI / 2, 200, true)
     }
@@ -376,13 +495,23 @@ function attack(g: World, e: Enemy) {
         emit(g, 'enemy', e.x, e.y)
       } else volley(g, e, i === 2 ? 16 : 7, i === 2 ? Math.PI / 8 : 0.16, i === 2 ? 102 : 146, angle)
     }
-    e.cool = (g.zone === 0 ? 1.7 : 1.5) * quick
+    e.cool = (g.zone === 0 ? 1.5 : 1.27) * quick
   } else {
+    if (e.kind === 'sniper') {
+      volley(g, e, 1, 0, 306, angle)
+      e.cool = 1.9 * quick
+      return
+    }
+    if (e.kind === 'manta') {
+      volley(g, e, 3, 0.32, 120, angle)
+      e.cool = 2.1 * quick
+      return
+    }
     if (e.kind === 'wasp') {
       e.vx = 198 * Math.cos(angle)
       e.vy = 198 * Math.sin(angle)
-    } else volley(g, e, e.elite ? 5 : e.kind === 'pod' ? 3 : 1, 0.23, 95 + g.zone * 10, angle)
-    e.cool = (e.elite ? 1.4 : 2.3) * quick
+    } else volley(g, e, e.elite ? 5 : e.kind === 'pod' ? 3 : 1, 0.23, 112 + g.zone * 14, angle)
+    e.cool = (e.elite ? 1.18 : 2.06) * quick
   }
 }
 function enemies(g: World) {
@@ -396,7 +525,7 @@ function enemies(g: World) {
       dy = p.y - 12 - e.y
     e.face = dx < 0 ? -1 : 1
     if (e.kind === 'crab') e.x = e.ox + Math.sin(e.age * 2) * 17
-    else if (e.kind !== 'pod') {
+    else if (e.kind !== 'pod' && e.kind !== 'sentry') {
       if (dist(e.vx, e.vy) > 6) {
         e.x = clamp(e.x + e.vx * dt, 25, g.map.width - 25)
         e.y = clamp(e.y + e.vy * dt, 55, 201)
@@ -409,9 +538,9 @@ function enemies(g: World) {
         e.y = approach(e.y, ty, dt * 70)
       }
     }
-    if (e.boss || ((e.kind !== 'crab' || e.elite) && dist(dx, dy) < 240)) {
+    if (e.boss || ((e.kind !== 'crab' || e.elite) && dist(dx, dy) < (e.kind === 'sniper' ? 315 : 254))) {
       e.cool -= dt
-      const tele = e.boss ? 0.56 : 0.4
+      const tele = e.kind === 'sniper' ? 0.78 : e.boss ? 0.56 : 0.4
       if (e.cool <= tele && e.charge === 0) {
         e.tx = p.x
         e.ty = p.y - 11
@@ -424,7 +553,10 @@ function enemies(g: World) {
     }
     const rad = e.boss ? 25 : e.elite ? 14 : 10
     if (Math.abs(dx) < rad + 7 && Math.abs(dy) < rad + 10) {
-      if (p.dash > 0 && e.touch <= 0) {
+      if (p.diving && p.y - 12 <= e.y && e.touch <= 0) {
+        e.touch = 0.35
+        damage(g, e, 5 * force(g))
+      } else if (p.dash > 0 && e.touch <= 0) {
         e.touch = 0.48
         g.chain++
         g.chainTime = 1.3
@@ -464,8 +596,16 @@ function projectiles(g: World) {
         }
       }
     } else {
-      const e = g.enemies.find((e) => e.hp > 0 && dist(e.x - s.x, e.y - s.y) < (e.boss ? 29 : e.elite ? 17 : 13))
+      const e = g.enemies.find(
+        (e) =>
+          e.hp > 0 && !s.struck?.includes(e.ox) && dist(e.x - s.x, e.y - s.y) < (e.boss ? 29 : e.elite ? 17 : 13),
+      )
       if (e) {
+        if (e.kind === 'sentry' && e.charge <= 0 && !s.echo && s.gun !== 2 && s.vx * e.face < 0) {
+          emit(g, 'guard', s.x, s.y)
+          continue
+        }
+        s.struck?.push(e.ox)
         damage(g, e, s.power)
         if (has(g, 3)) {
           const next = nearest(g, e.x, e.y, 114, e)
@@ -474,7 +614,7 @@ function projectiles(g: World) {
             emit(g, 'spark', e.x, e.y, next.x, next.y)
           }
         }
-        continue
+        if (!s.struck) continue
       }
     }
     keep.push(s)
@@ -482,7 +622,7 @@ function projectiles(g: World) {
   g.shots = g.end ? [] : keep
 }
 export function tick(g: World, input: Input) {
-  if (g.end) return
+  if (g.end || g.passage) return
   if (g.freeze > 0) {
     g.freeze -= dt
     return
@@ -493,13 +633,14 @@ export function tick(g: World, input: Input) {
   g.fury -= dt
   if (g.chainTime <= 0) g.chain = 0
   movement(g, input)
-  if (g.end) return
+  if (g.end || g.passage) return
   collect(g)
   enemies(g)
   if (!g.end) projectiles(g)
   if (
     !g.end &&
     !g.boss &&
+    !g.vault &&
     g.player.x > g.map.width - 60 &&
     Math.abs(g.player.y - g.map.platforms.find((f) => f.x + f.w === g.map.width)!.y) < 32 &&
     gateOpen(g)

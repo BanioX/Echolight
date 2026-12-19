@@ -1,14 +1,16 @@
 {
   "name": "echolight",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "preview": "vite preview",
-    "check:ui": "python tests/browser.py"
+    "check:ui": "python tests/browser.py",
+    "build:pwa": "npm run build && node build-pwa.cjs",
+    "check:offline": "node tests/offline.mjs"
   },
   "devDependencies": {
     "typescript": "~5.8.3",

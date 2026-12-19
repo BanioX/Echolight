@@ -15,6 +15,10 @@ function fresh() {
     muted: false,
     reduced: matchMedia('(prefers-reduced-motion:reduce)').matches,
     hard: false,
+    echoes: 0,
+    rescued: false,
+    detour: null as World | null,
+    surface: null as World | null,
     active: null as World | null,
   }
 }
@@ -34,6 +38,9 @@ export function read() {
       if (Number.isSafeInteger(s[k]) && s[k] >= 0) value[k] = s[k]
     for (const k of ['hard', 'muted', 'reduced'] as const) if (typeof s[k] === 'boolean') value[k] = s[k]
     value.rank = s.rank
+    value.echoes = Number(s.echoes) & 7
+    value.rescued = !!s.rescued
+    if (s.surface?.map?.platforms?.length && s.active?.vault) value.surface = s.surface
     const a = s.active
     if (
       a?.run?.stage >= 0 &&
@@ -45,8 +52,20 @@ export function read() {
       Array.isArray(a.events) &&
       Array.isArray(a.enemies) &&
       Array.isArray(a.run.mods)
-    )
+    ) {
+      // Keep the live 2.0 geometry until the next gate.
+      a.vault ??= false
+      a.passage ??= ''
+      a.run.echoes ??= value.echoes
+      a.run.weapon ??= 0
+      a.player.wall ??= 0
+      a.player.kick ??= 0
+      a.player.diving ??= false
+      if (a.vault && !value.surface) return value
+      if (!a.vault && s.detour?.vault && s.detour.run?.stage === a.run.stage && s.detour.run.seed === a.run.seed)
+        value.detour = s.detour
       value.active = a
+    }
   } catch {}
   return value
 }

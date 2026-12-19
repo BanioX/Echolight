@@ -20,6 +20,11 @@ export type Sound =
   | 'checkpoint'
   | 'echo'
   | 'heal'
+  | 'impact'
+  | 'scatter'
+  | 'lance'
+  | 'guard'
+  | 'switch'
 
 // Mindestabstand in Sekunden, vor dem Erzeugen von Audio-Knoten geprüft.
 const gaps: Partial<Record<Sound, number>> = {
@@ -341,6 +346,24 @@ function synth(ctx: AudioContext) {
       })
     }
     switch (sound) {
+      case 'impact':
+        burst(fx, t, 0.26, 0.25, 1600, 85)
+        tone(fx, 'triangle', t, 54, 0.32, 0.24, 0.003, 0.04, 26)
+        break
+      case 'guard':
+        tone(fx, 'sine', t, 97, 0.12, 0.13, 0.002, 0.01, 89)
+        break
+      case 'scatter':
+        burst(fx, t, 0.19, 0.14, 5400, 690)
+        tone(fx, 'pulse', t, 58, 0.16, 0.085, 0.002, 0, 25)
+        break
+      case 'lance':
+        tone(fx, 'triangle', t, 99, 0.32, 0.16, 0.004, 0.05, 48)
+        rings([78, 85], 0.042, 0.14)
+        break
+      case 'switch':
+        rings([74, 81], 0.045, 0.12)
+        break
       case 'click':
         tone(fx, 'pulse', t, 76, 0.072, 0.105, 0.002, 0, 71)
         break

@@ -41,7 +41,12 @@ function hasRoute(t: Terrain): boolean {
   const seen = new Set(queue)
   for (const a of queue) {
     for (const b of all) {
-      if (!seen.has(b) && canJump(a, b)) {
+      const climb =
+        b.y < a.y &&
+        b.left > a.right &&
+        b.left - a.right <= 94 &&
+        t.platforms.some((p) => p.x + 8 === b.left && p.y === b.y && p.h + p.y === 270)
+      if (!seen.has(b) && (canJump(a, b) || climb)) {
         seen.add(b)
         queue.push(b)
       }
@@ -138,7 +143,7 @@ describe('Plattformer', () => {
       if (!boss) expect(layouts.size).toBeGreaterThan(1)
     })
 
-    it(`Abschnitt ${stage + 1} erlaubt Wege zu Tor und Edelsteinen ohne Dash oder Dornentreffer`, () => {
+    it(`Abschnitt ${stage + 1} erlaubt Wege zu Tor und Edelsteinen mit Klettern ohne Dash oder Dornentreffer`, () => {
       for (let seed = 0; seed < 100; seed++) {
         const t = terrain(stage, seed)
         expect(hasRoute(t), 'Seed ' + seed).toBe(true)

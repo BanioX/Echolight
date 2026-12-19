@@ -56,7 +56,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
     expect(page).to_have_title('Echolight')
     page.wait_for_timeout(700)
     capture('Titel')
-    for action in ['shop','help','records','settings']:
+    for action in ['shop','help','records','settings','journal']:
         click(action)
         expect(page.locator('dialog')).to_be_visible()
         if action == 'settings':
@@ -93,6 +93,40 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
         page.wait_for_timeout(830)
         capture(name)
         page.keyboard.up('j')
+    # Approach a hatch in a cleared area, save in its chamber and return.
+    import copy
+    pier=copy.deepcopy(stages[0])
+    pier['enemies']=[]
+    i,landing=next((i,f) for i,f in enumerate(pier['map']['platforms']) if f['x']==1378)
+    pier['player'].update(x=1492,y=landing['y'],ground=i)
+    pier['cam']=1321
+    load(pier)
+    page.keyboard.press('s')
+    expect(page.locator('.where strong')).to_have_text('Tauchglocke')
+    page.wait_for_timeout(450)
+    capture('Tauchglocke')
+    page.keyboard.press('q')
+    expect(page.locator('.arm')).to_have_text('Fächer')
+    click('pause')
+    click('home')
+    page.reload()
+    click('play')
+    expect(page.locator('.arm')).to_have_text('Fächer')
+    expect(page.locator('.where strong')).to_have_text('Tauchglocke')
+    page.keyboard.press('s')
+    expect(page.locator('.where strong')).to_have_text('01 · Mondkai')
+    assert state()['active']['player']['x']==1492
+    page.keyboard.press('s')
+    expect(page.locator('.where strong')).to_have_text('Tauchglocke')
+    vault=state()['active']
+    vault['player'].update(x=574,y=156,ground=-1)
+    vault['cam']=148
+    load(vault)
+    page.keyboard.press('s')
+    expect(page.locator('dialog h2')).to_have_text('Tauchglocke')
+    assert state()['echoes']==1 and not state()['active']['vault']
+    click('close')
+    expect(page.locator('.arm')).to_have_text('Lanze')
     # Explicit save fixtures cover rewards, game over, purchases and the ending.
     won=stages[0]
     won['end']='clear'
@@ -122,6 +156,18 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
     click('records')
     click('hard')
     assert state()['hard']
+    page.evaluate('''()=>{const k='echolight.arcade.v2';const s=JSON.parse(localStorage.getItem(k));s.echoes=7;localStorage.setItem(k,JSON.stringify(s))}''')
+    load(final)
+    page.keyboard.down('j')
+    expect(page.locator('[data-act=rescue]')).to_be_visible()
+    page.keyboard.up('j')
+    wins=state()['wins']
+    page.reload()
+    click('play')
+    click('rescue')
+    assert state()['wins']==wins+1 and not state()['active']
+    expect(page.locator('dialog h2')).to_have_text('Elf Namen')
+    assert state()['rescued']
     print('Desktop, save/load, module choice, defeat, workshop and ending passed.')
     page.close()
     page=browser.new_page(viewport={'width':844,'height':390},has_touch=True)
@@ -135,6 +181,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
     page.locator('.big').tap()
     page.wait_for_timeout(600)
     capture('Mobil')
+    page.locator('.arm').tap()
+    expect(page.locator('.arm')).to_have_text('Fächer')
     page.locator('[data-control="dash"]').tap()
     page.wait_for_timeout(260)
     click('pause')
@@ -142,7 +190,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
     click('close')
     for w,h in [(320,480),(360,640),(390,844),(540,720),(820,1024),(568,320),(640,360),(915,412),(1280,720)]:
         page.set_viewport_size(dict(width=w,height=h))
-        bad=page.locator('button[data-control], [data-act="pause"]').evaluate_all("""
+        bad=page.locator('button[data-control], [data-act="pause"], .arm').evaluate_all("""
           els=>els.filter(e=>{
             const b=e.getBoundingClientRect()
             return b.x<0||b.right>innerWidth+1||b.bottom>innerHeight+1||
