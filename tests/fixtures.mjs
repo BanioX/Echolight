@@ -66,9 +66,30 @@ try {
   const platform = gallery.map.platforms.find(({ x, y }) => x > 200 && y < 150)
   place(gallery, platform.x + 15, platform.y)
 
+  const conduit = lowStage(20, [12, 13, 14, 15, 16, 20])
+  conduit.run.low.air = true
+  conduit.run.weapon = 7
+
+  const turbine = lowStage(21, [12, 13, 14, 15, 16, 20, 21])
+  turbine.run.low.air = true
+  turbine.run.weapon = 9
+  place(turbine, 224, 222)
+
+  const lift = lowStage(22, [12, 13, 14, 15, 16, 20, 21, 22])
+  lift.run.low.air = true
+  lift.run.weapon = 9
+  place(lift, 320, 222)
+
+  const herald = lowStage(23, [12, 13, 14, 15, 16, 20, 21, 22, 23])
+  herald.run.low.air = true
+  herald.run.weapon = 9
+
+  const heraldWin = structuredClone(herald)
+  heraldWin.enemies.find(({ boss }) => boss).hp = 0.1
+
   process.stdout.write(JSON.stringify({
     stages: fixtures,
-    low: { prologue, death, trial, trialExit, boss, bossWin, gallery },
+    low: { prologue, death, trial, trialExit, boss, bossWin, gallery, conduit, turbine, lift, herald, heraldWin },
   }))
 } finally {
   await server.close()

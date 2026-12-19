@@ -249,7 +249,7 @@ function resume() {
   raf = requestAnimationFrame(frame)
 }
 const idle = { axis: 0, held: false, jump: false, fire: false, dash: false, drop: false }
-const lowMusic = [0, 1, 6, 3, 2, 0, 5, 7]
+const lowMusic = [0, 1, 6, 3, 2, 0, 5, 7, 6, 2, 1, 4]
 function frame(stamp: number) {
   const g = game
   if (!g || !scene || !controls || popup.open) return
@@ -507,13 +507,18 @@ function start() {
 }
 function lowPause(g: World) {
   const r = g.run
-  const goal = r.low?.complete && r.stage === 16
-    ? tr('Die Glocke klingt. Jetzt kannst du die ungeöffneten Wege erkunden.', 'The bell is ringing. You can explore the routes you missed.')
-    : objective(r.stage, r.visited, english())
+  const goal = r.low?.echoClear && r.stage === 22
+    ? tr('Der Resonanzkern ist ruhig. Alle Wege bleiben offen.', 'The resonance core is calm. Every path remains open.')
+    : r.low?.complete && r.stage === 16
+      ? tr('Die Glocke klingt. Jetzt kannst du die ungeöffneten Wege erkunden.', 'The bell is ringing. You can explore the routes you missed.')
+      : objective(r.stage, r.visited, english())
+  const relays = g.map.relays?.length
+    ? ` <span aria-hidden="true">·</span> ${tr('Glocken', 'Bells')} ${r.low?.rooms[r.stage]?.relays?.length ?? 0}/${g.map.relays.length}`
+    : ''
   panel(
     tr('Pause', 'Pause'),
     `<p class="low-objective">${goal}</p>
-    <p class="small low-progress">${tr('Räume entdeckt', 'Rooms discovered')} ${r.visited.length}/${lowRoomCount} <span aria-hidden="true">·</span> ${clock(r.elapsed)}</p>
+    <p class="small low-progress">${tr('Räume entdeckt', 'Rooms discovered')} ${r.visited.length}/${lowRoomCount}${relays} <span aria-hidden="true">·</span> ${clock(r.elapsed)}</p>
     ${lowChart(r, english())}
     <div class="low-pause-actions">
       ${btn('close', 'play', tr('Weiterspielen', 'Resume'), 'primary')}
@@ -552,7 +557,7 @@ function lowHelp() {
      <b>Esc / P</b> Pause
    </div>
    <p>${tr('Drücke in der Luft erneut auf Sprung, sobald der Luftsprung verfügbar ist. Dash reflektiert feindliche Schüsse.', 'Press jump again in midair once the air jump is available. Dash reflects enemy shots.')}</p>
-   <p>${tr('Tippe auf den Waffennamen, um zur nächsten freigeschalteten Waffe zu wechseln. Am Turmfuß zieht das Magnetlasso nahe Funde heran. Den Luftkern sammelst du direkt ein. Im Pumpenraum trifft die Elektropeitsche mehrere Gegner und löscht rote Schüsse in Reichweite.', 'Tap the weapon name to cycle through unlocked weapons. At the Tower Foot, the Lasso pulls in nearby pickups. Collect the air core by touching it. In the Pump Room, the Whip can hit several enemies and clear red shots within reach.')}</p>
+   <p>${tr('Tippe auf den Waffennamen, um zur nächsten freigeschalteten Waffe zu wechseln. Am Turmfuß zieht das Magnetlasso Funde, Zugstecker, Signalglocken und Gegner heran oder schwingt dich zu Zugankern. Den Luftkern sammelst du direkt ein. Im Pumpenraum trifft die Elektropeitsche mehrere Gegner mit Kettenfunken, löscht rote Schüsse und lädt Stromspulen auf. In der Turbinenkammer durchdringt der Schallbogen Gegner und schlägt Signalglocken an.', 'Tap the weapon name to cycle through unlocked weapons. At the Tower Foot, the Lasso pulls pickups, plugs, signal bells and foes, or zips you to grapple hooks. Collect the air core by touching it. In the Pump Room, the Whip hits several foes with chain sparks, clears red shots and charges storm coils. In the Turbine Vault, the Arc pierces foes and rings signal bells.')}</p>
    <p class="small">${tr('Gamepad · Stick zum Laufen, A für Sprung, X für Feuer, B für Dash, Y für Waffenwechsel.', 'Gamepad · stick to move, A to jump, X to fire, B to dash, Y to switch weapons.')}</p>
    ${btn('close', 'check', tr('Verstanden', 'Got it'), 'primary')}`,
     pause,
@@ -660,11 +665,17 @@ function conclude(g: World) {
   const pending = won && g.run.stage === 8 && save.echoes === fullSignal
   if (low) {
     if (won) {
-      save.lowCompleted = true
+      if (g.run.stage === 19) save.lowCompleted = true
       save.lowTutorials |= tutorialBit(g.run.stage)
     }
     persist()
-    diagnostics.log(won ? tr('Die dritte Glocke klingt.', 'The third bell rings.') : tr('Signal verloren.', 'Signal lost.'))
+    diagnostics.log(
+      won
+        ? g.run.stage === 23
+          ? tr('Der Resonanzkern antwortet.', 'The resonance core answers.')
+          : tr('Die dritte Glocke klingt.', 'The third bell rings.')
+        : tr('Signal verloren.', 'Signal lost.'),
+    )
   } else if (!won) bankRun(g)
   else if (isLast(g.run) && !pending) finish(g)
   else persist()
@@ -687,12 +698,15 @@ function conclude(g: World) {
 }
 function lowResult(g: World) {
   const won = g.end === 'clear'
+  const core = won && g.run.stage === 23
   audio.pause(true)
-  const text = won
-    ? tr('Die dritte Glocke klingt. Der Notaufzug bringt Iva nach oben. Sie kniet sich neben LUX und klopft auf seinen Helm. Drei kurze Schläge und ein langer.', 'The third bell rings. The emergency lift carries Iva to the surface. She kneels beside LUX and taps his helmet. Three short knocks and one long.')
-    : tr('Iva hält die Funkverbindung. LUX kann am Eingang dieses Raums neu beginnen.', 'Iva holds the channel open. LUX can retry from the entrance to this room.')
+  const text = core
+    ? tr('Der Herold verstummt, und ein ruhiger Ton trägt durch den Flutgang. Ivas Leitung bleibt glasklar. Dein maximales Leben steigt dauerhaft um ein Herz.', 'The herald falls quiet, and a steady tone carries through the conduit. Iva’s line turns crystal clear. Your maximum health increases by one heart.')
+    : won
+      ? tr('Die dritte Glocke klingt. Der Notaufzug bringt Iva nach oben. Sie kniet sich neben LUX und klopft auf seinen Helm. Drei kurze Schläge und ein langer.', 'The third bell rings. The emergency lift carries Iva to the surface. She kneels beside LUX and taps his helmet. Three short knocks and one long.')
+      : tr('Iva hält die Funkverbindung. LUX kann am Eingang dieses Raums neu beginnen.', 'Iva holds the channel open. LUX can retry from the entrance to this room.')
   panel(
-    won ? tr('Der dritte Schlag', 'The third strike') : tr('Signal verloren', 'Signal lost'),
+    core ? tr('Resonanz geweckt', 'Resonance awakened') : won ? tr('Der dritte Schlag', 'The third strike') : tr('Signal verloren', 'Signal lost'),
     `<p class="transmission">${text}</p>
     <p class="small">${roomName(g.run.stage, english())} · ${clock(g.run.elapsed)}</p>
     <div class="stack">${won ? btn('low-explore', 'map', tr('Weiter erkunden', 'Keep exploring'), 'primary') : btn('low-retry', 'restart', tr('Raum erneut versuchen', 'Retry room'), 'primary')}

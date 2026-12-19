@@ -1249,11 +1249,19 @@ canvas {
   --path-width: 13px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr) var(--path-width)) minmax(0, 1fr);
-  grid-template-rows: minmax(36px, auto) var(--path-width) minmax(32px, auto);
+  grid-template-rows:
+    minmax(30px, auto) var(--path-width)
+    minmax(32px, auto) var(--path-width)
+    minmax(30px, auto) var(--path-width)
+    minmax(30px, auto);
   grid-template-areas:
+    '. . . . . . r18 . .'
+    '. . . . . . e1618 . .'
     'r12 e1213 r13 e1315 r15 e1516 r16 e1619 r19'
-    'e1217 . e1314 . . . e1618 . .'
-    'r17 . r14 . . . r18 . .';
+    'e1217 . e1314 . . . e1620 . .'
+    'r17 . r14 . . . r20 . .'
+    '. . e1422 . . . e2021 . .'
+    'r23 e2223 r22 e2122 e2122 e2122 r21 . .';
   margin: 0 0 1rem;
   padding: 0;
   list-style: none;
@@ -1266,7 +1274,7 @@ canvas {
   color: #bbb5d2;
   border: 1px solid #494163;
   background: #100e24;
-  font-size: clamp(10px, 0.74rem, 13px);
+  font-size: clamp(10px, 0.72rem, 12.5px);
 }
 .low-chart .room-label {
   overflow-wrap: anywhere;
@@ -1293,6 +1301,19 @@ canvas {
   background: repeating-linear-gradient(var(--path-angle), var(--path-color) 0 4px, transparent 4px 7px);
 }
 .low-chart [data-edge].branch {
+  --path-angle: 0deg;
+  place-self: stretch center;
+  width: 2px;
+  height: auto;
+}
+.low-chart [data-edge='21-22'],
+.low-chart [data-edge='22-23'] {
+  --path-angle: 90deg;
+  place-self: center stretch;
+  width: auto;
+  height: 2px;
+}
+.low-chart [data-edge='20-21'] {
   --path-angle: 0deg;
   place-self: stretch center;
   width: 2px;
@@ -1341,7 +1362,10 @@ canvas {
 @media (orientation: portrait) {
   .low-chart {
     grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
-    grid-template-rows: repeat(4, minmax(25px, auto) 6px) minmax(25px, auto);
+    grid-template-rows:
+      repeat(4, minmax(25px, auto) 6px)
+      minmax(25px, auto) 10px
+      minmax(25px, auto) 6px minmax(25px, auto);
     grid-template-areas:
       'r12 e1217 r17'
       'e1213 . .'
@@ -1351,7 +1375,11 @@ canvas {
       'e1516 . .'
       'r16 e1618 r18'
       'e1619 . .'
-      'r19 . .';
+      'r19 . .'
+      '. . .'
+      'r20 e2021 r21'
+      '. . e2122'
+      'r23 e2223 r22';
   }
   .low-chart [data-edge].route {
     --path-angle: 0deg;
@@ -1364,6 +1392,23 @@ canvas {
     place-self: center stretch;
     width: auto;
     height: 2px;
+  }
+  .low-chart [data-edge].route[data-edge='20-21'],
+  .low-chart [data-edge].route[data-edge='22-23'] {
+    --path-angle: 90deg;
+    place-self: center stretch;
+    width: auto;
+    height: 2px;
+  }
+  .low-chart [data-edge].route[data-edge='21-22'] {
+    --path-angle: 0deg;
+    place-self: stretch center;
+    width: 2px;
+    height: auto;
+  }
+  .low-chart [data-edge='16-20'],
+  .low-chart [data-edge='14-22'] {
+    display: none;
   }
 }
 @media (max-width: 460px) {

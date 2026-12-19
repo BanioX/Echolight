@@ -1,15 +1,40 @@
+export type Relay = { x: number; y: number }
+export type Vent = { x: number; y: number; w: number; h: number; period: number; active: number; phase?: number }
+export type Plug = { x: number; y: number; reward: 'heart' | 'shell' | 'gem' }
+export type Hook = { x: number; y: number }
+export type Coil = { x: number; y: number }
 export type Terrain = {
   width: number
   platforms: { x: number; y: number; w: number; h: number }[]
   spikes: { x: number; y: number; w: number }[]
-  pickups: { x: number; y: number; kind: 'coin' | 'heart' | 'gem' | 'battery' | 'shell' | 'air'; id?: number }[]
+  pickups: { x: number; y: number; kind: 'coin' | 'heart' | 'gem' | 'battery' | 'shell' | 'air' | 'vital'; id?: number }[]
   enemies: {
     x: number
     y: number
-    kind: 'crab' | 'pod' | 'drone' | 'wasp' | 'sentry' | 'sniper' | 'manta' | 'skater' | 'prism' | 'eel' | 'chime' | 'clapper'
+    kind:
+      | 'crab'
+      | 'pod'
+      | 'drone'
+      | 'wasp'
+      | 'sentry'
+      | 'sniper'
+      | 'manta'
+      | 'skater'
+      | 'prism'
+      | 'eel'
+      | 'chime'
+      | 'clapper'
+      | 'buoy'
+      | 'angler'
+      | 'herald'
     elite?: boolean
   }[]
   signs: { x: number; y: number; text: string }[]
+  relays?: Relay[]
+  vents?: Vent[]
+  plugs?: Plug[]
+  hooks?: Hook[]
+  coils?: Coil[]
 }
 
 // Main paths and balconies use [left edge, top, width]. Ground encounters and

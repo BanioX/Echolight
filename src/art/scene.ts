@@ -1,12 +1,13 @@
 import { type World, type Effect, gateOpen, dashTime, clamp } from '../game'
 import { gallery, drawRoutes } from './vault'
 import { arms, recordings, atHatch, hasHatch, hatchX, recovered } from '../depths'
-import { drawLow, lowDoor } from './low'
+import { drawCoil, drawHook, drawLow, drawPlug, drawRelay, drawVent, lowDoor } from './low'
 import { drawTide } from './tide'
 import { raceSeconds } from '../expedition'
 import { doorAt, isLow, lowAbilities, lowDoorOpen } from '../low'
 import { doors, roomName } from '../lowWorld'
-import { lassoTarget } from '../lowArms'
+import { lassoAction } from '../lowArms'
+import { coilCharged, plugPulled, relayLit, ventCycle } from '../lowMechanics'
 import { clock } from '../progression'
 import { hero, foe, enemyWarning } from './actors'
 import { drawLassoTarget, drawTool } from './tools'
@@ -20,7 +21,7 @@ back.src = atlas
 const mint = '#45ffe1',
   gold = '#ffdf61',
   pink = '#ff556a'
-const englishArms: Partial<Record<number, string>> = { 0: 'Pulse', 5: 'Whorl', 6: 'Seeker', 7: 'Lasso', 8: 'Whip' }
+const englishArms: Partial<Record<number, string>> = { 0: 'Pulse', 5: 'Whorl', 6: 'Seeker', 7: 'Lasso', 8: 'Whip', 9: 'Arc' }
 type Ctx = CanvasRenderingContext2D
 function glow(c: Ctx, x: number, y: number, r: number, color: string) {
   const fill = c.createRadialGradient(x, y, 0, x, y, r)
@@ -102,7 +103,8 @@ export class Scene {
     const title = this.hud.querySelector('strong')!
     if (this.low) {
       const name = roomName(g.run.stage, en)
-      title.textContent = g.boss ? name + (en ? ' · Clapper' : ' · Klöppel') : name
+      const bossLabel = g.run.stage === 23 ? (en ? ' · Herald' : ' · Herold') : (en ? ' · Clapper' : ' · Klöppel')
+      title.textContent = g.boss ? name + bossLabel : name
       return
     }
     title.textContent = g.vault
@@ -120,11 +122,14 @@ export class Scene {
     if (g.end) return ''
     const abilities = lowAbilities(r)
     if (this.toolTip > 0 && this.tutorial) {
-      const lasso = r.stage === 13
-      const name = lasso ? 'Lasso' : text('Peitsche', 'Whip')
-      if (this.toolTip > 4) return name + (lasso
-        ? text(' · Holt entfernte Funde heran', ' · Pulls in distant pickups')
-        : text(' · Trifft Gegner und rote Schüsse', ' · Hits foes and red shots'))
+      const isLasso = r.stage === 13
+      const isArc = r.stage === 21
+      const name = isLasso ? 'Lasso' : isArc ? text('Schallbogen', 'Arc') : text('Peitsche', 'Whip')
+      if (this.toolTip > 4) return name + (isLasso
+        ? text(' · Zieht Funde, Stecker, Glocken & Gegner', ' · Pulls pickups, plugs, bells & foes')
+        : isArc
+          ? text(' · Durchdringt Gegner und schlägt Glocken an', ' · Pierces foes and rings signal bells')
+          : text(' · Kettenfunken, Schüsse & Stromspulen', ' · Chain sparks, shots & storm coils'))
       return name + (touch
         ? text(' · Waffe antippen · Angriff halten', ' · Tap weapon · Hold attack')
         : text(' · Q wechselt · J angreifen', ' · Q switches · J attacks'))
@@ -134,11 +139,23 @@ export class Scene {
       if (here.dashSeal && !r.low?.seal) return text('Im Sprung durch das Siegel dashen', 'Air dash to break the seal')
       if (lowDoorOpen(g, here)) return '↓  ' + roomName(here.to, this.en)
       if (here.to === 19 && r.low?.complete) return text('Dritte Glocke befreit', 'Third bell freed')
+      if (here.to === 23 && r.low?.echoClear) return text('Resonanzkern beruhigt', 'Resonance core calmed')
       if (here.ability === 'air' && !abilities.air) return text('Finde den Luftsprung oben', 'Find the air jump above')
+      if (here.relays) {
+        const lit = r.low?.rooms[r.stage]?.relays?.length ?? 0
+        return text(`Schlag ${lit}/${here.relays} Signalglocken an`, `Ring ${lit}/${here.relays} signal bells`)
+      }
       if (here.guardian) return text('Verriegelt · Besiege den Hüter', 'Locked · Defeat the keeper')
       return text('Verriegelt', 'Locked')
     }
+    if (g.map.plugs?.some((plug, id) => !plugPulled(g, id) && Math.hypot(plug.x - p.x, plug.y - p.y) < 72)) {
+      return text('Magnetlasso · Zugstecker herausziehen', 'Lasso · Pull the floor plug')
+    }
+    if (g.map.coils?.some((coil, id) => !coilCharged(g, id) && Math.hypot(coil.x - p.x, coil.y - p.y) < 72)) {
+      return text('Elektropeitsche · Stromspule entladen', 'Whip · Discharge the storm coil')
+    }
     if (r.stage === 19 && g.time < 6) return text('Lies die Schussbahnen · Dash wirft zurück', 'Read the shot paths · Dash reflects')
+    if (r.stage === 23 && g.time < 6) return text('Zuganker für Lasso · Glocken räumen Schüsse', 'Lasso hooks overhead · Bells clear shots')
     if (this.learned > 0 && r.stage === 14) return text('Luftsprung · Springe ein zweites Mal', 'Air jump · Jump a second time')
     if (!this.tutorial) return ''
     if (r.stage === 12 && p.x < 320) {
@@ -152,6 +169,9 @@ export class Scene {
       : text('Umschalt · Dash über weite Lücken', 'Shift · Dash across wide gaps')
     if (r.stage === 16 && g.time < 7) return text('Wirbel · Fängt einen roten Schuss ab', 'Whorl · Catches one hostile shot')
     if (r.stage === 17 && g.time < 7) return text('Sucher · Lenkt zu nahen Gegnern', 'Seeker · Homes in on nearby foes')
+    if (r.stage === 20 && g.time < 7) return text('Lasso zieht Stecker & schwingt zu Zugankern', 'Lasso pulls plugs & zips to hooks')
+    if (r.stage === 21 && g.time < 7) return text('Aufwinde tragen dich nach oben', 'Updraft vents lift you upward')
+    if (r.stage === 22 && g.time < 6) return text('Der Lift öffnet den Rückweg zum Pumpenraum', 'The lift opens a shortcut back to the Pump Room')
     return ''
   }
   private status() {
@@ -182,7 +202,7 @@ export class Scene {
     if (this.boost.textContent !== power) this.boost.textContent = power
     const touch = matchMedia('(any-pointer:coarse)').matches
     const gun = arms[r.weapon]
-    const lowArm = this.en ? englishArms[r.weapon] : r.weapon === 7 ? 'Lasso' : r.weapon === 8 ? 'Peitsche' : undefined
+    const lowArm = this.en ? englishArms[r.weapon] : r.weapon === 7 ? 'Lasso' : r.weapon === 8 ? 'Peitsche' : r.weapon === 9 ? 'Schallbogen' : undefined
     const gunName = (this.low ? lowArm : undefined) ?? gun.name
     if (this.weapon.textContent !== gunName) {
       this.weapon.textContent = gunName
@@ -195,7 +215,7 @@ export class Scene {
       const abilities = lowAbilities(r)
       this.charge.parentElement!.hidden = !abilities.dash
       this.weapon.hidden = !abilities.pulse
-      this.weapon.disabled = !abilities.lasso && !abilities.whip && !abilities.whorl && !abilities.seeker
+      this.weapon.disabled = !abilities.lasso && !abilities.whip && !abilities.whorl && !abilities.seeker && !abilities.arc
       this.weapon.dataset.tool = r.weapon === 7 ? 'lasso' : r.weapon === 8 ? 'whip' : ''
       tip = this.lowTip(touch)
     } else if (g.vault)
@@ -244,7 +264,7 @@ export class Scene {
       if (event.sound !== 'spark' && !(event.sound === 'jump' && event.dy === 1)) audio.play(event.sound)
       this.fx.push({ ...event, age: 0 })
       if (this.low && event.sound === 'upgrade') {
-        if (event.dx === 7 || event.dx === 8) this.toolTip = 7
+        if (event.dx === 7 || event.dx === 8 || event.dx === 9) this.toolTip = 7
         else this.learned = 4
       }
       if (event.sound === 'hurt' || event.sound === 'fall') {
@@ -287,16 +307,48 @@ export class Scene {
     const jitter = () => (reduced ? 0 : Math.round((Math.random() * 2 - 1) * this.shake))
     c.translate(-cam + jitter(), jitter())
     c.drawImage(this.floor, cam, 0, 480, 270, cam, 0, 480, 270)
-    if (this.low) this.drawLowDoors(cam)
-    else {
+    if (this.low) {
+      if (m.vents) {
+        for (const v of m.vents) {
+          if (v.x + v.w < cam - 8 || v.x > cam + 488) continue
+          const state = ventCycle(v, g.time)
+          drawVent(c, v.x, v.y, v.w, v.h, state.active, state.charge, artTime, reduced)
+        }
+      }
+      this.drawLowDoors(cam)
+      if (m.relays) {
+        m.relays.forEach((relay, id) => {
+          if (relay.x < cam - 24 || relay.x > cam + 504) return
+          drawRelay(c, relay.x, relay.y, relayLit(g, id), artTime, reduced)
+        })
+      }
+      if (m.coils) {
+        m.coils.forEach((coil, id) => {
+          if (coil.x < cam - 24 || coil.x > cam + 504) return
+          drawCoil(c, coil.x, coil.y, coilCharged(g, id), artTime, reduced)
+        })
+      }
+      if (m.plugs) {
+        m.plugs.forEach((plug, id) => {
+          if (plug.x < cam - 24 || plug.x > cam + 504) return
+          drawPlug(c, plug.x, plug.y, plugPulled(g, id), artTime, reduced)
+        })
+      }
+      if (m.hooks) {
+        for (const hook of m.hooks) {
+          if (hook.x < cam - 24 || hook.x > cam + 504) continue
+          drawHook(c, hook.x, hook.y, artTime, reduced)
+        }
+      }
+    } else {
       drawRoutes(c, g, reduced ? 0 : t)
       if (!g.boss && !g.vault) gate(c, m.width - 42, m.platforms[m.platforms.length - 1].y, gateOpen(g), t)
     }
     for (const o of m.pickups)
       if (o.x >= cam - 13 && o.x < cam + 494) loot(c, o.kind, o.x, o.y, artTime + o.x * 0.02)
     if (this.low && g.run.weapon === 7 && !g.tool && !g.end) {
-      const target = lassoTarget(g)
-      if (target) drawLassoTarget(c, target)
+      const target = lassoAction(g)
+      if (target) drawLassoTarget(c, target, target.kind === 'enemy' ? 12 : 9, target.color)
     }
     for (const s of m.signs)
       if (s.x > cam + 30 && s.x < cam + 450 && Math.abs(p.x - s.x) > 44) label(c, s.text, s.x, s.y, mint)
@@ -393,6 +445,16 @@ export class Scene {
           c.fillRect(-5, -1, 12, 2)
           c.fillStyle = '#fff8fd'
           c.fillRect(0, -2, 4, 4)
+        } else if (s.gun === 9) {
+          c.fillStyle = '#183f52'
+          c.fillRect(-4, -10, 4, 20)
+          c.fillRect(0, -7, 4, 14)
+          c.fillStyle = col
+          c.fillRect(-3, -9, 3, 18)
+          c.fillRect(0, -6, 3, 12)
+          c.fillStyle = '#f2ffff'
+          c.fillRect(-1, -7, 2, 14)
+          c.fillRect(1, -4, 2, 8)
         } else {
           c.fillRect(s.gun === 2 ? -19 : -8, -2, s.gun === 2 ? 24 : 12, 4)
           c.fillStyle = 'white'
@@ -498,7 +560,7 @@ export class Scene {
       const open = lowDoorOpen(g, door)
       const near = at?.to === to
       const sealed = !!door.dashSeal && !g.run.low?.seal
-      const finished = to === 19 && !!g.run.low?.complete
+      const finished = (to === 19 && !!g.run.low?.complete) || (to === 23 && !!g.run.low?.echoClear)
       lowDoor(c, x, y, open, !!door.dashSeal, sealed, near && (!sealed || canDash), finished)
       if (!sealed && !near && Math.abs(g.player.x - x) < 123) {
         label(c, roomName(to, this.en), clamp(x, cam + 46, cam + 434), y - 43, open || finished ? mint : gold)

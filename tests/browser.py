@@ -356,8 +356,9 @@ def test_low(url):
 
     click('pause')
     click('low-help')
-    expect(page.locator('dialog')).to_contain_text('Lasso pulls in nearby pickups')
-    expect(page.locator('dialog')).to_contain_text('Whip can hit several enemies')
+    expect(page.locator('dialog')).to_contain_text('Lasso pulls pickups, plugs, signal bells and foes')
+    expect(page.locator('dialog')).to_contain_text('Whip hits several foes with chain sparks')
+    expect(page.locator('dialog')).to_contain_text('Arc pierces foes and rings signal bells')
     click('close')
     click('settings')
     for key in ('fps', 'debug'):
@@ -486,6 +487,38 @@ def test_low(url):
     assert result['lowCompleted'] and result['lowActive']['run']['low']['complete']
     assert result['lowActive']['run']['coins'] == 0
     assert all(result[key] == original[key] for key in ('active', 'tideActive', 'money', 'attempts', 'tideAttempts'))
+    load(low['conduit'], 'lowActive')
+    expect(title).to_have_text('Flooded Conduit')
+    review('LowSignal-Flutgang')
+    load(low['turbine'], 'lowActive')
+    expect(title).to_have_text('Turbine Vault')
+    expect(action('swap')).to_have_text('Arc')
+    review('LowSignal-Turbinenkammer')
+    load(low['lift'], 'lowActive')
+    expect(title).to_have_text('Sunken Lift')
+    click('pause')
+    expect(page.locator('.low-chart [aria-current="location"]')).to_have_attribute('data-room', '22')
+    expect(page.locator('dialog')).to_contain_text('Bells 0/1')
+    assert page.locator('dialog').evaluate('(el) => el.scrollWidth <= el.clientWidth + 1'), 'low-chart desktop overflow'
+    review('LowSignal-Karte-12-Quer')
+    page.set_viewport_size({'width': 390, 'height': 844})
+    assert page.locator('dialog').evaluate('(el) => el.scrollWidth <= el.clientWidth + 1'), 'low-chart portrait overflow'
+    review('LowSignal-Karte-12-Hoch')
+    page.set_viewport_size({'width': 1280, 'height': 720})
+    click('close')
+    load(low['herald'], 'lowActive')
+    expect(title).to_have_text('Resonance Core · Herald')
+    page.wait_for_timeout(1100)
+    review('LowSignal-Herold')
+    load(low['heraldWin'], 'lowActive')
+    page.keyboard.down('j')
+    expect(page.locator('dialog h2')).to_have_text('Resonance awakened')
+    page.keyboard.up('j')
+    assert state()['lowActive']['run']['low']['echoClear'] and state()['lowActive']['run']['max'] == 7
+    click('low-explore')
+    expect(title).to_have_text('Sunken Lift')
+    click('pause')
+    click('home')
     archive('play')
     expect(page.locator('.where strong')).to_have_text('01 · Mondkai')
     expect(page.locator('.hud .money b')).to_have_text(str(campaign['run']['coins']))
@@ -495,7 +528,7 @@ def test_low(url):
     click('continue-tide')
     expect(page.locator('.where strong')).to_contain_text('Sturmdeich')
     expect(page.locator('.hud .money b')).to_have_text(str(tide['run']['coins']))
-    print('German and English starts, tutorials, diagnostics, legacy slots, death, rewards and ending passed.')
+    print('German and English starts, tutorials, diagnostics, legacy slots, death, rewards, deep wing and ending passed.')
 
 
 def touch_point(locator, identifier):

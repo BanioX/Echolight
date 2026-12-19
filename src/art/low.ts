@@ -413,11 +413,89 @@ function bell(back: Ink, front: Ink) {
   }
 }
 
-const rooms = [coast, foot, pumps, shaft, gallery, secret, trial, bell]
+function conduit(back: Ink, front: Ink) {
+  const roll = dice(204)
+  wash(back, '#0c1c31', '#18374b', '#204958', '#0d192b')
+  caustics(back, 36, '#90f2e622', 207)
+  for (let x = 58; x < width; x += 156) {
+    arch(back, x, 122, 58, 126, '#12293e', '#4d7382')
+    pipe(back, x - 68, -4, 240, 18, '#284552', '#5c818a')
+    light(back, x, 138, 48, '#6ad6cd48')
+    for (let j = 0; j < 200; j += 14) {
+      box(front, '#152236', x + 52, j, 5, 9)
+      box(front, '#586d7d', x + 53, j + 1, 2, 6)
+    }
+    box(front, '#22283e', x - 5, 166, 10, 18)
+    light(front, x, 173, 18, '#ffbf7b66')
+    box(front, '#f1bd7f', x - 2, 170, 4, 6)
+    for (let i = 0; i < 16; i++) {
+      box(back, '#92ebd630', x - 34 + roll(68), 110 + roll(108), 2, 2 + roll(4))
+    }
+  }
+  ridge(back, 198, '#102437', 88, 0.7)
+}
+
+function turbine(back: Ink, front: Ink) {
+  wash(back, '#14172b', '#242c44', '#39324e', '#13162a')
+  masonry(back, '#21253a', '#4a4a5e', 411)
+  for (let x = 92; x < width; x += 210) {
+    arch(back, x, 126, 74, 122, '#16233b', '#665b6b')
+    mechanism(back, x, 134, 42, '#2d3145', '#6e646e', '#b2856c', '#24414f')
+    light(back, x, 134, 62, '#d89b6e3a')
+    pipe(front, x + 78, -8, 250, 22, '#3d4554', '#9e826e')
+    pipe(front, x - 64, 168, 128, 14, '#363f52', '#82766d', true)
+  }
+  caustics(back, 22, '#ffdcb018', 219)
+}
+
+function lift(back: Ink, front: Ink) {
+  wash(back, '#111b32', '#1d324f', '#243c59', '#0e172c')
+  light(back, 240, 62, 120, '#8ad5f048')
+  for (let x = 64; x < width; x += 148) {
+    arch(back, x, 118, 50, 128, '#152945', '#4c6782')
+    ribs(back, x, 116, 62, '#182b44', '#4d6f89')
+    for (const dx of [-18, 18]) {
+      box(front, ink, x + dx - 1, 0, 4, 232)
+      box(front, '#59748b', x + dx, 0, 2, 232)
+      for (let y = 18; y < 224; y += 28) box(front, '#8ab2cc', x + dx, y, 2, 3)
+    }
+    box(front, '#27324a', x - 5, 164, 10, 14)
+    light(front, x, 170, 20, '#ffcb8070')
+    box(front, '#ffcb80', x - 2, 167, 4, 5)
+  }
+  pipe(front, 300, -4, 236, 18, '#384c60', '#7ca1b4')
+}
+
+function resonance(back: Ink, front: Ink) {
+  wash(back, '#0f2538', '#1d465a', '#16384e', '#0b1830')
+  caustics(back, 16, '#9bf5e842', 231)
+  arch(back, 240, 126, 184, 136, '#18374d', '#588292')
+  ribs(back, 240, 128, 184, '#0f263a', '#4a7080')
+  ridge(back, 176, '#112a3d', 233, 0.8)
+  for (let x = 36; x < 480; x += 72) kelp(back, x, 226, 40 + x % 30, '#12283c')
+  const x = 240
+  const y = 92
+  light(back, x, y, 108, '#76f0e258')
+  for (const r of [64, 48, 30]) {
+    oval(front, ink, x, y, r + 2)
+    oval(front, r === 64 ? '#3c5666' : r === 48 ? '#728988' : '#2a4a5a', x, y, r)
+    oval(front, '#132a3e', x, y, r - 4)
+  }
+  pipe(front, x - 9, 0, 44, 18, '#465865', '#93a69c')
+  oval(front, '#59e8d6', x, y, 12)
+  oval(front, '#d4fff8', x, y, 6)
+  for (const dx of [-1, 1]) {
+    pipe(front, x + dx * 188 - 8, -5, 138, 16, '#273a4a', '#6d7c84')
+    light(front, x + dx * 188, 130, 32, '#ffd78478')
+    box(front, '#e8be7a', x + dx * 188 - 3, 129, 7, 3)
+  }
+}
+
+const rooms = [coast, foot, pumps, shaft, gallery, secret, trial, bell, conduit, turbine, lift, resonance]
 let room: { stage: number; back: HTMLCanvasElement; front: HTMLCanvasElement } | undefined
 
 export function drawLow(c: Ink, stage: number, cam: number, mapWidth: number, t: number, reduced: boolean, panorama: HTMLImageElement) {
-  const arena = stage === 19
+  const arena = stage === 19 || stage === 23
   if (room?.stage !== stage) {
     const back = layer(arena ? 480 : width)
     const front = layer(arena ? 480 : width)
@@ -445,7 +523,13 @@ export function drawLow(c: Ink, stage: number, cam: number, mapWidth: number, t:
       const y = height - ((i * 59 + t * (4 + i % 8)) % height)
       if (y < 15) continue
       c.globalAlpha = stage === 12 ? 0.46 + 0.25 * sin(t * 1.8 + i) : 0.17 + 0.13 * sin(t + i * 3)
-      box(c, stage === 12 ? '#a2e4ff' : stage === 17 ? '#dcabf0' : '#cee5ec', x, y, i % 7 ? 1 : 2)
+      box(
+        c,
+        stage === 12 ? '#a2e4ff' : stage === 17 ? '#dcabf0' : stage === 21 ? '#ffdca6' : stage >= 20 ? '#93f4ea' : '#cee5ec',
+        x,
+        y,
+        i % 7 ? 1 : 2,
+      )
       if (stage >= 14 && i % 8 === 0) {
         box(c, '#d3fce3', x - 1, y + 1, 1, 2)
         box(c, '#d3fce3', x + 2, y + 1, 1, 2)
@@ -454,6 +538,137 @@ export function drawLow(c: Ink, stage: number, cam: number, mapWidth: number, t:
     }
     c.restore()
   }
+}
+
+export function drawRelay(c: Ink, x: number, y: number, lit: boolean, t: number, reduced: boolean) {
+  c.save()
+  c.translate(round(x), round(y))
+  const bob = reduced || !lit ? 0 : round(sin(t * 4) * 1.5)
+  const glow = lit ? '#49ffe1' : '#ffbc71'
+  light(c, 0, bob, lit ? 24 : 15, lit ? '#49ffe162' : '#ffbc7140')
+  line(c, ink, 0, -24, 0, -10 + bob, 3)
+  line(c, '#607488', 0, -24, 0, -10 + bob, 1)
+  box(c, ink, -5, -10 + bob, 11, 1)
+  for (let row = 0; row < 14; row++) {
+    const w = row < 4 ? 4 + row : row < 11 ? 8 + round((row - 4) * 0.45) : 11
+    box(c, ink, -w - 1, row - 9 + bob, w * 2 + 3)
+    box(c, lit ? '#3e7f85' : '#855f52', -w, row - 9 + bob, w * 2 + 1)
+    box(c, lit ? '#8cf8e8' : '#e0aa72', -w + 1, row - 9 + bob, Math.max(2, round(w * 0.5)))
+    if (row === 3 || row === 9) box(c, lit ? '#6ad4c8' : '#b58468', -w, row - 9 + bob, w * 2 + 1)
+    box(c, lit ? '#24525c' : '#4a333b', round(w * 0.45), row - 9 + bob, Math.max(1, round(w * 0.5)))
+  }
+  box(c, ink, -12, 4 + bob, 25, 3)
+  box(c, glow, -10, 5 + bob, 21, 1)
+  oval(c, ink, 0, 9 + bob, 4)
+  oval(c, glow, 0, 9 + bob, 2)
+  box(c, '#fffdf0', -1, 8 + bob, 2)
+  c.restore()
+}
+
+export function drawVent(c: Ink, x: number, y: number, w: number, h: number, active: boolean, charge: number, t: number, reduced: boolean) {
+  c.save()
+  const base = y + h
+  if (active) {
+    const fill = c.createLinearGradient(0, base, 0, y)
+    fill.addColorStop(0, '#62f2e244')
+    fill.addColorStop(1, '#62f2e205')
+    box(c, fill, x + 2, y, w - 4, h)
+    for (let i = 0; i < 6; i++) {
+      const sx = x + 6 + ((i * 7) % Math.max(8, w - 12))
+      const sy = reduced
+        ? y + 12 + (i * 19) % Math.max(12, h - 18)
+        : base - 6 - ((t * (72 + (i % 3) * 26) + i * 29) % Math.max(12, h - 8))
+      box(c, '#bafff5', sx, sy, 1, 9)
+      box(c, '#62e9dc88', sx + 1, sy + 2, 1, 6)
+    }
+  } else {
+    box(c, '#ffbc7130', x + 4, base - 6, round((w - 8) * charge), 3)
+  }
+  // Riveted brass grate sitting flush on the floor surface.
+  box(c, ink, x - 2, base - 3, w + 4, 5)
+  box(c, '#495462', x, base - 2, w, 3)
+  for (let gx = x + 3; gx < x + w - 3; gx += 6) {
+    box(c, active ? '#6cfce6' : charge > 0.65 ? '#ffcb80' : '#23293a', gx, base - 1, 3, 2)
+  }
+  c.restore()
+}
+
+export function drawPlug(c: Ink, x: number, y: number, pulled: boolean, t: number, reduced: boolean) {
+  c.save()
+  c.translate(round(x), round(y))
+  const bob = reduced || pulled ? 0 : round(sin(t * 5) * 1.4)
+  // Riveted floor socket base sitting flush on the platform.
+  box(c, ink, -10, -5, 20, 6)
+  box(c, '#464d62', -9, -4, 18, 4)
+  box(c, '#7c869c', -8, -4, 16, 1)
+  box(c, pulled ? '#3f8c86' : '#d6a468', -5, -3, 10, 2)
+  if (pulled) {
+    light(c, 0, -5, 12, '#49ffe138')
+    box(c, '#49ffe1', -2, -6, 4, 2)
+    c.restore()
+    return
+  }
+  light(c, 0, -14 + bob, 16, '#ffdf6152')
+  // Coiled brass-and-gold cable rising into the pull handle ring.
+  box(c, ink, -3, -12 + bob, 6, 8)
+  box(c, '#b36b4a', -2, -11 + bob, 4, 6)
+  box(c, '#f0be73', -1, -11 + bob, 2, 6)
+  // Pull-ring handle.
+  oval(c, ink, 0, -16 + bob, 6)
+  oval(c, '#ffdf61', 0, -16 + bob, 5)
+  oval(c, ink, 0, -16 + bob, 3)
+  oval(c, '#1c243b', 0, -16 + bob, 2)
+  box(c, '#fffbe6', -3, -19 + bob, 3, 1)
+  c.restore()
+}
+
+export function drawHook(c: Ink, x: number, y: number, t: number, reduced: boolean) {
+  c.save()
+  c.translate(round(x), round(y))
+  const glintOn = reduced || sin(t * 4.5 + x * 0.1) > 0.25
+  light(c, 0, 0, 18, '#8ef6ff40')
+  // Short suspension stem and rivet clamp.
+  line(c, ink, 0, -18, 0, -7, 2)
+  line(c, '#60748a', 0, -18, 0, -7, 1)
+  box(c, ink, -4, -19, 8, 5)
+  box(c, '#8d6c5a', -3, -18, 6, 3)
+  box(c, '#d7ad78', -2, -18, 3, 1)
+  // Hollow cyan grapple ring.
+  oval(c, ink, 0, 0, 8)
+  oval(c, '#5dffc7', 0, 0, 7)
+  oval(c, ink, 0, 0, 4)
+  oval(c, '#122238', 0, 0, 3)
+  box(c, glintOn ? '#ffffff' : '#9cf8ff', -4, -5, 4, 1)
+  c.restore()
+}
+
+export function drawCoil(c: Ink, x: number, y: number, charged: boolean, t: number, reduced: boolean) {
+  c.save()
+  c.translate(round(x), round(y))
+  const glow = charged ? '#8ef6ff' : '#ffaf80'
+  light(c, 0, -21, charged ? 24 : 18, charged ? '#8ef6ff5c' : '#ffaf8048')
+  // Pedestal base.
+  box(c, ink, -9, -5, 18, 6)
+  box(c, '#3e475e', -8, -4, 16, 4)
+  box(c, '#7d88a2', -7, -4, 14, 1)
+  // Column and ceramic insulator discs.
+  box(c, ink, -4, -21, 8, 17)
+  box(c, '#59424b', -3, -20, 6, 15)
+  box(c, '#a87d68', -2, -20, 2, 15)
+  for (const ry of [-9, -13, -17]) {
+    box(c, ink, -7, ry - 1, 14, 3)
+    box(c, '#87665c', -6, ry, 12, 1)
+    box(c, charged ? '#b5ffff' : '#f0b880', -4, ry, 4, 1)
+  }
+  // Glowing capacitor bulb.
+  oval(c, ink, 0, -23, 6)
+  oval(c, glow, 0, -23, 5)
+  oval(c, '#fffdf2', -1, -24, 2)
+  if (!reduced && (charged || sin(t * 9) > 0.3)) {
+    box(c, '#ffffff', -8, -26, 3, 1)
+    box(c, '#ffffff', 6, -21, 3, 1)
+  }
+  c.restore()
 }
 
 export function lowDoor(c: Ink, x: number, y: number, open: boolean, secretDoor: boolean, sealed: boolean, near: boolean, finished: boolean) {

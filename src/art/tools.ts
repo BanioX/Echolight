@@ -95,8 +95,14 @@ export function drawTool(c: Ctx, p: World['player'], tool: NonNullable<World['to
   }
   if (isLasso) drawLassoTarget(c, tool, reduced ? 7 : 5 + Math.round(progress * 7), palette[2])
   else {
+    c.fillStyle = palette[1]
+    pixel(c, tool.x, tool.y, reduced ? 3 : 5)
     c.fillStyle = palette[2]
     pixel(c, tool.x, tool.y, 3)
+    if (!reduced) {
+      c.fillRect(Math.round(tool.x - 5), Math.round(tool.y), 11, 1)
+      c.fillRect(Math.round(tool.x), Math.round(tool.y - 5), 1, 11)
+    }
   }
   c.restore()
 }

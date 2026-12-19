@@ -36,7 +36,14 @@ export const upgrades = [
   ['Gegenstrom', 'Rückwürfe laden den Dash und geben 3 Sekunden Boost.', 'dash'],
   ['Notpanzer', 'Schild, sobald der nächste Treffer tödlich wäre.', 'crystal'],
 ] as const
-export type LowRoomProgress = { defeated: number[]; collected: number[]; shieldSpent?: boolean }
+export type LowRoomProgress = {
+  defeated: number[]
+  collected: number[]
+  shieldSpent?: boolean
+  relays?: number[]
+  plugs?: number[]
+  coils?: number[]
+}
 export type LowProgress = {
   rooms: Partial<Record<number, LowRoomProgress>>
   entry: number | null
@@ -44,6 +51,7 @@ export type LowProgress = {
   shield: boolean
   seal: boolean
   complete: boolean
+  echoClear?: boolean
 }
 export function createRun(seed: number, rank = [0, 0, 0], hard = false, echoes = 0) {
   const max = 6 + rank[0]

@@ -934,13 +934,107 @@ function clapper(p: Pixels, t: number, q: number) {
   p.disc(swing - 1, 11 - rise, 2, q ? 'w' : 'y')
 }
 
+function buoy(p: Pixels, t: number, q: number) {
+  const pulse = q > 0.55 ? 'w' : q > 0 ? 'e' : 't'
+  p.line(0, 9, 0, 17, 'k', 1)
+  p.line(0, 9, 0, 17, 'i')
+  for (const [dx, dy] of [[0, -11], [0, 11], [-11, 0], [11, 0]]) {
+    p.line(0, 0, dx, dy, 'k', 2)
+    p.line(0, 0, dx, dy, 'g', 1)
+    p.disc(dx, dy, 2, 'k')
+    p.disc(dx, dy, 1, q > 0.2 ? 'y' : 'o')
+  }
+  p.disc(0, 0, 8, 'k')
+  p.disc(0, 0, 7, 'g')
+  p.disc(0, 0, 6, 'b')
+  p.disc(0, 0, 5, 'h')
+  p.disc(0, 0, 3, 'k')
+  p.disc(0, 0, 2, q > 0.4 ? pulse : Math.sin(t * 5) > 0 ? 't' : 'a')
+  p.box(-1, -1, 2, 1, 'w')
+}
+
+function angler(p: Pixels, t: number, q: number) {
+  const fin = Math.round(Math.sin(t * 10) * 2)
+  p.line(-7, 0, -15, -4 + fin, 'k', 2)
+  p.line(-7, 0, -15, -4 + fin, 'h', 1)
+  p.line(-7, 0, -15, 5 - fin, 'k', 2)
+  p.line(-7, 0, -15, 5 - fin, 'a', 1)
+  p.line(2, -7, 8, -13, 'k', 1)
+  p.line(2, -7, 8, -13, 'l')
+  p.disc(10, -11, q > 0.4 ? 3 : 2, 'k')
+  p.disc(10, -11, q > 0.4 ? 2 : 1, q > 0.55 ? 'w' : q > 0 ? 'e' : 'c')
+  p.stamp(-9, -7, [
+    '...kkkkkkkkkk....',
+    '.kkhhbaaaaaabkk..',
+    'khhbbbaattttbbak.',
+    'kddibbaaawwabbfk.',
+    'kbbibaaaaaatbbhk.',
+    'kddibbbhhbbkkkkk.',
+    '.kddiibbbksssksk.',
+    '..kddddbkkkkkkkk.',
+    '...kkkkkk..kk.k..',
+  ])
+  p.box(4, -2, 2, 2, q ? 'w' : 'y')
+  if (q > 0.3) p.box(9, -1, 3, 2, 'w')
+}
+
+function herald(p: Pixels, t: number, q: number) {
+  const vibe = Math.round(Math.sin(t * 7) * (1 + q * 2))
+  const glow = q > 0.65 ? 'w' : q > 0.25 ? 'e' : 'c'
+  p.pair(() => {
+    // Twin vertical tuning-fork pylons framing the acoustic core.
+    p.box(21 + vibe, -24, 7, 36, 'k')
+    p.box(22 + vibe, -23, 5, 34, 'g')
+    p.box(23 + vibe, -22, 2, 32, 'y')
+    p.box(25 + vibe, -22, 1, 32, 'e')
+    p.disc(24 + vibe, -25, 4, 'k')
+    p.disc(24 + vibe, -25, 2, glow)
+    p.line(12, 0, 22 + vibe, 2, 'k', 2)
+    p.line(12, 0, 22 + vibe, 2, 'i', 1)
+    p.disc(24 + vibe, 13, 3, 'k')
+    p.disc(24 + vibe, 13, 2, q > 0.3 ? 'f' : 'a')
+  })
+  // Layered bronze-and-enamel acoustic dome.
+  for (let y = -23; y <= 14; y++) {
+    const r = Math.round(18 * Math.sqrt(1 - (Math.min(0, (y + 4) / 21)) ** 2)) + Math.max(0, y - 9)
+    p.box(-r - 2, y, r * 2 + 4, 1, 'k')
+    p.box(-r, y, r * 2, 1, y < -17 ? 'c' : y < -11 ? 'a' : y < 6 ? 'd' : 'g')
+    p.box(1 - r, y, r * 2 - 2, 1, y < -16 ? 't' : y < -10 ? 'h' : y < 6 ? 'i' : 'y')
+    if (y >= -10 && y <= 5) {
+      p.box(-r + 4, y, 2, 1, 'b')
+      p.box(r - 6, y, 2, 1, 'n')
+    }
+  }
+  p.box(-19, 14, 38, 4, 'k')
+  p.box(-18, 15, 36, 1, 'y')
+  p.box(-18, 16, 36, 1, 'g')
+  // Diamond crystal resonator aperture.
+  for (let y = -11; y <= 11; y++) {
+    const w = Math.max(0, 10 - Math.abs(y))
+    p.box(-w - 1, y - 1, w * 2 + 3, 1, 'k')
+    p.box(-w, y - 1, w * 2 + 1, 1, w > 5 ? 'h' : 't')
+  }
+  p.disc(0, -1, 5 + Math.round(q * 2), 'k')
+  p.disc(0, -1, 4 + Math.round(q * 2), q > 0.5 ? 'e' : 'a')
+  p.disc(0, -1, 3, glow)
+  p.box(-1, -3, 2, 2, 'w')
+  // Suspended echo chime beneath the frame.
+  p.line(0, 18, 0, 23, 'g', 1)
+  p.disc(0, 24, 4, 'k')
+  p.disc(0, 24, 3, q > 0.4 ? 'e' : 'o')
+  p.disc(0, 24, 1, 'w')
+}
+
 // Draw the actual shot paths, with arrows flowing from each launch point.
 export function enemyWarning(c: Ctx, e: Enemy, hard: boolean, reduced: boolean) {
   const low = lowSalvo(e, hard)
   const rays = low ?? tideSalvo(e, hard)
   if (!rays) return false
   c.save()
-  const ring = (e.kind === 'siren' && e.phase === 2) || (e.kind === 'clapper' && e.phase === 1)
+  const ring =
+    (e.kind === 'siren' && e.phase === 2) ||
+    (e.kind === 'clapper' && e.phase === 1) ||
+    (e.kind === 'herald' && e.phase === 1)
   const length = ring ? 82 : e.boss ? 540 : 275
   c.strokeStyle = low ? '#ff916e' : '#ff7886'
   c.fillStyle = '#ffdf8f'
@@ -966,7 +1060,12 @@ export function enemyWarning(c: Ctx, e: Enemy, hard: boolean, reduced: boolean) 
     c.stroke()
     c.restore()
   }
-  if (e.kind === 'prism' || (e.kind === 'siren' && e.phase === 0) || (e.kind === 'clapper' && e.phase === 3)) {
+  if (
+    e.kind === 'prism' ||
+    (e.kind === 'siren' && e.phase === 0) ||
+    (e.kind === 'clapper' && e.phase === 3) ||
+    (e.kind === 'herald' && e.phase === 3)
+  ) {
     c.beginPath()
     c.arc(e.tx, e.ty, 15 - 10 * e.charge, 0, Math.PI * 2)
     c.stroke()
@@ -999,6 +1098,15 @@ export function foe(
       break
     case 'clapper':
       clapper(p, t, charge)
+      break
+    case 'buoy':
+      buoy(p, t, charge)
+      break
+    case 'angler':
+      angler(p, t, charge)
+      break
+    case 'herald':
+      herald(p, t, charge)
       break
     case 'skater':
       skater(p, f, charge)
