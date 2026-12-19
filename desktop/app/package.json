@@ -1,0 +1,7 @@
+{
+  "name": "echolight",
+  "productName": "Echolight",
+  "version": "2.0.0",
+  "main": "main.cjs",
+  "private": true
+}

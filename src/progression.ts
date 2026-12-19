@@ -1,0 +1,70 @@
+export const names = [
+  'Mondkai',
+  'Wellenbrecher',
+  'Hafenwache',
+  'Schmelzwerk',
+  'Glutkanal',
+  'Der Hochofen',
+  'Himmelsbrücke',
+  'Serverkrone',
+  'Das letzte Licht',
+]
+export const bosses = ['ANKER • 01', 'PYRA • 02', 'NOX • 03']
+export const shop = [
+  ['Panzerung', 'Ein zusätzliches Herz beim Start.', 'heart'],
+  ['Impuls', 'Puls und Dash verursachen 10 % mehr Schaden.', 'pulse'],
+  ['Rücklauf', 'Der Dash lädt 8 % schneller auf.', 'dash'],
+] as const
+export const cost = (tier: number) => [35, 90, 180][tier]
+export const upgrades = [
+  ['Doppelstern', 'Ein zweiter Puls folgt jedem Schuss.', 'pulse'],
+  ['Nachbeben', 'Dein Dash endet in einer Druckwelle.', 'dash'],
+  ['Reserve', 'Ein Herz mehr Kapazität. Heilt sofort 3 Herzen.', 'heart'],
+  ['Kettenblitz', 'Treffer springen zum nächsten Gegner über.', 'spark'],
+  ['Turbine', 'Dein Puls feuert 35 % schneller.', 'pulse'],
+  ['Aufwind', 'Ein zusätzlicher Sprung in der Luft.', 'wing'],
+  ['Sog', 'Sammle Beute aus großer Entfernung ein.', 'gold'],
+  ['Flutwelle', 'Der Dash richtet doppelten Schaden an.', 'dash'],
+  ['Leuchtpanzer', 'Ein Schutzschild pro Abschnitt. Blockt einen Treffer.', 'crystal'],
+  ['Lebensfunke', 'Jeder fünfte Abschuss heilt ein Herz.', 'heart'],
+  ['Schub', 'Puls und Dash sind 25 % stärker.', 'spark'],
+  ['Zeitkern', 'Feindliche Schüsse fliegen 25 % langsamer.', 'daily'],
+] as const
+export function createRun(seed: number, rank = [0, 0, 0], hard = false) {
+  const max = 6 + rank[0]
+  return {
+    seed,
+    rank: [...rank],
+    hard,
+    stage: 0,
+    max,
+    hp: max,
+    coins: 0,
+    kills: 0,
+    chain: 0,
+    mods: [] as number[],
+    elapsed: 0,
+    score: 0,
+  }
+}
+export type Run = ReturnType<typeof createRun>
+export function offers(run: Run) {
+  let state = (run.seed + run.stage * 7159) >>> 0
+  const pool = upgrades.map((_, id) => id).filter((i) => !run.mods.includes(i))
+  const choices = []
+  for (let i = 0; i < 3; i++) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    choices.push(pool.splice(Math.floor((state / 4294967296) * pool.length), 1)[0])
+  }
+  return choices
+}
+export function advance(run: Run, id: number) {
+  if (!offers(run).includes(id) || run.stage >= 8) return
+  run.mods.push(id)
+  if (id === 2) run.max++
+  run.stage++
+  run.hp = Math.min(run.max, run.hp + (id === 2 ? 3 : 0) + (run.stage % 3 === 0 ? 2 : 1))
+}
+export function clock(time: number) {
+  return [Math.floor(time / 60), Math.floor(time % 60)].map((x) => String(x).padStart(2, '0')).join(':')
+}

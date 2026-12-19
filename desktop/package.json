@@ -1,0 +1,14 @@
+{
+ "name": "echolight-windows-build",
+ "type": "module",
+ "private": true,
+ "scripts": {
+  "package": "node package.mjs",
+  "check": "node smoke.mjs"
+ },
+ "devDependencies": {
+  "@electron/asar": "4.3.4",
+  "pngjs": "7.0.0",
+  "resedit": "3.1.1"
+ }
+}

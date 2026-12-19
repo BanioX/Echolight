@@ -1,0 +1,136 @@
+.touch-pad {
+  --pad-size: clamp(48px, min(12vw, 16dvh), 84px);
+  --pad-gap: clamp(6px, 1.5vw, 14px);
+  position: absolute;
+  display: none;
+  z-index: 2;
+  inset: auto max(2.5vw, env(safe-area-inset-right)) max(4dvh, env(safe-area-inset-bottom))
+    max(2.5vw, env(safe-area-inset-left));
+  pointer-events: none;
+  justify-content: space-between;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-pad.touch-used {
+  display: flex;
+}
+@media (any-pointer: coarse) {
+  .touch-pad {
+    display: flex;
+  }
+}
+.touch-pad > div {
+  position: relative;
+  display: flex;
+  gap: var(--pad-gap);
+}
+.touch-pad button {
+  --accent: #b5edff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--pad-size);
+  height: var(--pad-size);
+  padding: 2px;
+  min-height: 0;
+  flex-direction: column;
+  gap: 1px;
+  clip-path: polygon(
+    0 12%,
+    6% 12%,
+    6% 6%,
+    12% 6%,
+    12% 0,
+    88% 0,
+    88% 6%,
+    94% 6%,
+    94% 12%,
+    100% 12%,
+    100% 88%,
+    94% 88%,
+    94% 94%,
+    88% 94%,
+    88% 100%,
+    12% 100%,
+    12% 94%,
+    6% 94%,
+    6% 88%,
+    0 88%
+  );
+  background: linear-gradient(#282343cb 49%, #151127c7 50%);
+  border: 2px solid var(--accent);
+  color: var(--accent);
+  box-shadow:
+    inset 0 2px #f6f1ff33,
+    inset 0 -4px #09081988;
+  font-size: calc(var(--pad-size) * 0.145);
+  text-transform: uppercase;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touch-pad svg {
+  fill: currentColor;
+  width: 54%;
+  shape-rendering: crispEdges;
+  pointer-events: none;
+  filter: drop-shadow(0 2px #0a091a);
+}
+.touch-pad [data-control='left'] svg {
+  transform: rotate(-90deg);
+}
+.touch-pad [data-control='right'] svg {
+  transform: rotate(90deg);
+}
+.touch-pad [data-control='drop'] svg {
+  transform: rotate(180deg);
+}
+.touch-pad [data-control='fire'] {
+  --accent: #ffbd60;
+}
+.touch-pad [data-control='jump'] {
+  --accent: #49ffe1;
+}
+.touch-pad [data-control='dash'] {
+  --accent: #ec9eff;
+}
+.touch-pad [data-control='drop'],
+.touch-pad [data-control='dash'] {
+  position: absolute;
+  width: max(44px, var(--pad-size) * 0.86);
+  height: max(44px, var(--pad-size) * 0.86);
+  bottom: calc(100% + var(--pad-gap) * 0.75);
+  left: calc(50% - max(22px, var(--pad-size) * 0.43));
+}
+.touch-pad button.pressed {
+  color: #101128;
+  background: var(--accent);
+  border-color: #fff;
+  box-shadow: inset 0 4px #03002438;
+  filter: none;
+}
+.touch-pad button.pressed svg {
+  filter: none;
+}
+@media (orientation: portrait) {
+  .touch-pad {
+    --pad-size: clamp(44px, min(19vw, 13dvh), 100px);
+    bottom: max(7dvh, env(safe-area-inset-bottom));
+  }
+  .touch-pad button {
+    background-color: #100f2b;
+  }
+}
+/* Keep the starting ledge visible to the right of the thumb. */
+@media (orientation: landscape) {
+  .touch-pad [data-control='drop'] {
+    left: 0;
+  }
+  .touch-pad [data-control='dash'] {
+    left: auto;
+    right: 0;
+  }
+  .touch-pad {
+    bottom: max(2.3dvh, env(safe-area-inset-bottom));
+  }
+}

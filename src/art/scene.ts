@@ -1,0 +1,291 @@
+import { type World, type Effect, gateOpen, dashTime, clamp } from '../game'
+import { hero, foe } from './actors'
+import { gate, loot, platform, spikes } from './tiles'
+import atlas from './worlds.png'
+import { audio } from '../audio'
+import { names, bosses } from '../progression'
+
+const back = new Image()
+back.src = atlas
+const mint = '#45ffe1',
+  gold = '#ffdf61',
+  pink = '#ff556a'
+type Ctx = CanvasRenderingContext2D
+function glow(c: Ctx, x: number, y: number, r: number, color: string) {
+  const fill = c.createRadialGradient(x, y, 0, x, y, r)
+  fill.addColorStop(0, color + 'bc')
+  fill.addColorStop(1, color + '00')
+  c.fillStyle = fill
+  c.fillRect(x - r, y - r, r * 2, r * 2)
+}
+function circle(c: Ctx, x: number, y: number, r: number, color: string) {
+  c.beginPath()
+  c.strokeStyle = color
+  c.arc(x, y, r, 0, Math.PI * 2)
+  c.stroke()
+}
+function label(c: Ctx, text: string, x: number, y: number, color: string) {
+  c.font = 'bold 8px monospace'
+  c.textAlign = 'center'
+  c.fillStyle = '#0b0c21de'
+  const w = Math.ceil(c.measureText(text).width / 2) + 4
+  c.fillRect(x - w, y - 9, w * 2, 12)
+  c.fillStyle = color
+  c.fillText(text, x, y)
+}
+
+export class Scene {
+  private c: Ctx
+  private floor = document.createElement('canvas')
+  private fx: (Effect & { age: number })[] = []
+  private ghosts: { x: number; y: number; age: number; face: number }[] = []
+  private shake = 0
+  private red = 0
+  private hud: HTMLElement
+  private hearts: HTMLElement
+  private charge: HTMLElement
+  private bar: HTMLElement
+  private coins: HTMLElement
+  private tip: HTMLElement
+  private boost: HTMLElement
+  private lastHp = -1
+  private prevTip = ''
+  constructor(
+    private g: World,
+    root: HTMLElement,
+  ) {
+    const canvas = root.querySelector('canvas')!
+    this.c = canvas.getContext('2d', { alpha: false })!
+    this.c.imageSmoothingEnabled = false
+    this.floor.width = g.map.width
+    this.floor.height = 270
+    const f = this.floor.getContext('2d')!
+    g.map.platforms.forEach((p) => platform(f, p.x, p.y, p.w, p.h, g.zone, g.run.seed + p.x))
+    g.map.spikes.forEach((s) => spikes(f, s.x, s.y, s.w))
+    this.hud = root.querySelector('.hud')!
+    this.hearts = root.querySelector('.hearts')!
+    this.charge = root.querySelector('.charge i')!
+    this.bar = root.querySelector('.progress i')!
+    this.coins = root.querySelector('.money b')!
+    this.tip = root.querySelector('.tip')!
+    this.boost = root.querySelector('.boost')!
+    this.hud.querySelector('strong')!.textContent = g.boss
+      ? bosses[g.zone]
+      : String(g.run.stage + 1).padStart(2, '0') + ' · ' + names[g.run.stage]
+    this.hud.classList.toggle('boss', g.boss)
+  }
+  private status() {
+    const { run: r, player: p, map, boss, enemies, chainTime, chain } = this.g
+    if (this.lastHp !== r.hp) {
+      this.lastHp = r.hp
+      this.hearts.innerHTML = Array.from(
+        { length: r.max },
+        (_, i) => '<i class="' + (i < r.hp ? 'alive' : '') + '"></i>',
+      ).join('')
+      this.hearts.ariaLabel = r.hp + ' von ' + r.max + ' Herzen'
+    }
+    this.charge.style.transform = 'scaleX(' + clamp(1 - p.ready / dashTime(this.g), 0, 1) + ')'
+    const e = enemies.find((e) => e.boss)
+    this.bar.style.transform =
+      'scaleX(' + (boss ? (e ? Math.max(0, e.hp / e.max) : 0) : Math.min(1, p.x / (map.width - 42))) + ')'
+    if (this.coins.textContent !== String(r.coins)) this.coins.textContent = String(r.coins)
+    const power =
+      chainTime > 0
+        ? '×' + chain + ' ECHO'
+        : this.g.fury > 0
+          ? 'BOOST ' + Math.ceil(this.g.fury)
+          : this.g.shield
+            ? 'SCHILD'
+            : ''
+    if (this.boost.textContent !== power) this.boost.textContent = power
+    const touch = matchMedia('(any-pointer:coarse)').matches
+    let tip = ''
+    if (!boss && map.width - p.x < 390) tip = gateOpen(this.g) ? 'Tor offen  →' : 'Besiege den markierten Wächter'
+    else if (r.stage === 0) {
+      if (p.x < 160) tip = touch ? 'Laufen  ·  2× Sprung' : 'A D  Laufen    ·    2× Leertaste  Springen'
+      else if (p.x < 490) tip = touch ? 'Angriff halten  ·  Zielautomatik' : 'J halten  ·  Puls mit Zielautomatik'
+      else if (p.x < 840)
+        tip = touch ? 'Dash durch Gegner lädt ihn neu' : 'Shift  ·  Dash durch Gegner lädt ihn neu'
+      else if (p.x < 1120) tip = 'Kristalle beschleunigen deinen Puls'
+    } else if (r.stage === 1 && p.x < 290) tip = 'Dash lenkt feindliche Schüsse zurück'
+    if (tip !== this.prevTip) {
+      this.tip.textContent = tip
+      this.prevTip = tip
+    }
+  }
+  draw(delta: number, reduced: boolean) {
+    const g = this.g,
+      c = this.c,
+      p = g.player,
+      m = g.map,
+      t = g.time
+    for (const event of g.events) {
+      if (event.sound !== 'spark' && !(event.sound === 'jump' && event.dy === 1)) audio.play(event.sound)
+      this.fx.push({ ...event, age: 0 })
+      if (event.sound === 'hurt' || event.sound === 'fall') {
+        this.shake = 3
+        this.red = 0.34
+      }
+      if (event.sound === 'kill') this.shake = event.dx * 1.4
+    }
+    g.events.length = 0
+    this.shake = Math.max(0, this.shake - delta * 19)
+    this.red = Math.max(0, this.red - delta * 1.6)
+    const cam = Math.round(g.cam)
+    c.fillStyle = '#100f2b'
+    c.fillRect(0, 0, 480, 270)
+    const shift = cam / Math.max(1, m.width - 480)
+    if (back.naturalWidth) c.drawImage(back, 0, 2 + g.zone * 540, 971, 536, -Math.round(58 * shift), -16, 538, 302)
+    c.fillStyle = g.boss ? '#08042572' : '#07062238'
+    c.fillRect(0, 0, 480, 270)
+    const fog = c.createLinearGradient(0, 95, 0, 270)
+    fog.addColorStop(0, '#08062700')
+    fog.addColorStop(1, '#07051eac')
+    c.fillStyle = fog
+    c.fillRect(0, 95, 480, 175)
+    if (!reduced) {
+      c.fillStyle = ['#a2e4ff', '#ffac59', '#f2abff'][g.zone]
+      for (let i = 0; i < 65; i++) {
+        c.globalAlpha = 0.46 + 0.36 * Math.sin(t * 1.8 + i)
+        const x = (i * 79 + 4800 + Math.sin(t + i) * 5 - cam * 0.44) % 480
+        c.fillRect(Math.floor(x), Math.floor(270 - ((i * 47 + t * (4 + (i % 9))) % 270)), i % 4 ? 1 : 2, 1)
+      }
+      c.globalAlpha = 1
+    }
+    c.save()
+    const jitter = () => (reduced ? 0 : Math.round((Math.random() * 2 - 1) * this.shake))
+    c.translate(-cam + jitter(), jitter())
+    c.drawImage(this.floor, cam, 0, 480, 270, cam, 0, 480, 270)
+    if (!g.boss) gate(c, m.width - 42, m.platforms[m.platforms.length - 1].y, gateOpen(g), t)
+    for (const o of m.pickups) if (o.x >= cam - 13 && o.x < cam + 494) loot(c, o.kind, o.x, o.y, t + o.x * 0.02)
+    for (const s of m.signs)
+      if (s.x > cam + 30 && s.x < cam + 450 && Math.abs(p.x - s.x) > 44) label(c, s.text, s.x, s.y, mint)
+    for (const e of g.enemies) {
+      if (e.x < cam - 44 || e.x > cam + 524 || e.hp <= 0) continue
+      if (e.charge > 0) {
+        c.globalAlpha = 0.4 + e.charge * 0.5
+        c.strokeStyle = '#ff746f'
+        c.setLineDash([3, 4])
+        c.beginPath()
+        c.moveTo(e.x, e.y)
+        c.lineTo(e.tx, e.ty)
+        c.stroke()
+        c.setLineDash([])
+        circle(c, e.tx, e.ty, 13 - e.charge * 9, pink)
+        if (e.boss && e.phase % 3 === 2) {
+          c.fillStyle = '#ff486040'
+          c.fillRect(e.tx - 22, 0, 44, 270)
+          c.fillStyle = pink
+          c.fillRect(e.tx - 22, 0, 1, 270)
+          c.fillRect(e.tx + 22, 0, 1, 270)
+        }
+        c.globalAlpha = 1
+      }
+      const elite = e.elite && !e.boss
+      c.save()
+      c.translate(Math.round(e.x), Math.round(e.y))
+      if (elite) {
+        glow(c, 0, 0, 28, '#ff405e')
+        c.scale(1.4, 1.4)
+      }
+      foe(c, e.kind, 0, 0, e.face, t, e.flash > 0, e.charge)
+      c.restore()
+      if (!e.boss && (elite || e.hp < e.max)) {
+        const y = Math.round(e.y) - (elite ? 25 : 18)
+        c.fillStyle = '#09051a'
+        c.fillRect(Math.round(e.x) - 11, y, 22, 4)
+        c.fillStyle = elite ? gold : pink
+        c.fillRect(Math.round(e.x) - 10, y + 1, Math.ceil((20 * e.hp) / e.max), 2)
+        if (elite) label(c, 'WÄCHTER', Math.round(e.x), y - 5, gold)
+      }
+    }
+    for (const s of g.shots) {
+      const x = Math.round(s.x),
+        y = Math.round(s.y)
+      const col = s.hostile ? '#ff3556' : s.echo ? '#dd87ff' : mint
+      glow(c, x, y, 11, col)
+      if (s.hostile) {
+        c.fillStyle = '#490d37'
+        c.fillRect(x - 4, y - 4, 9, 9)
+        c.fillStyle = col
+        c.fillRect(x - 3, y - 3, 7, 7)
+        c.fillStyle = '#fffcbf'
+        c.fillRect(x - 1, y - 1, 3, 3)
+      } else {
+        c.save()
+        c.translate(x, y)
+        c.rotate(Math.atan2(s.vy, s.vx))
+        c.fillStyle = col
+        c.fillRect(-8, -2, 12, 4)
+        c.fillStyle = 'white'
+        c.fillRect(-5, -1, 9, 2)
+        c.restore()
+      }
+    }
+    if (p.dash > 0 && !reduced) this.ghosts.push({ x: p.x, y: p.y, age: 0, face: p.face })
+    this.ghosts = this.ghosts.filter((o) => (o.age += delta) < 0.13)
+    for (const q of this.ghosts) {
+      c.globalAlpha = 0.48 * (1 - q.age / 0.13)
+      hero(c, q.x, q.y, q.face, 'dash', t, true)
+    }
+    c.globalAlpha = 1
+    if (g.shield) circle(c, p.x, p.y - 12, 19, mint)
+    if (g.fury > 0) glow(c, p.x, p.y - 12, 22, mint)
+    if (p.inv > 0 && p.dash <= 0 && !reduced) c.globalAlpha = 0.56 + 0.3 * Math.cos(t * 33)
+    const pose =
+      p.dash > 0
+        ? 'dash'
+        : p.ground < 0
+          ? p.vy < 0
+            ? 'up'
+            : 'fall'
+          : Math.abs(p.vx) > 5
+            ? 'run'
+            : p.fired > 0
+              ? 'fire'
+              : 'idle'
+    hero(c, Math.round(p.x), Math.round(p.y), p.face, pose, t, p.inv > 1.32)
+    c.globalAlpha = 1
+    this.fx = this.fx.filter((f) => {
+      const a = (f.age += delta),
+        k = f.sound
+      if (a > 0.46) return false
+      const col = k === 'kill' || k === 'hurt' ? '#ff725c' : k === 'gold' || k === 'hit' ? gold : mint
+      c.globalAlpha = 1 - a / 0.46
+      if (k === 'spark' && a < 0.16) {
+        c.strokeStyle = mint
+        c.beginPath()
+        c.moveTo(f.x, f.y)
+        c.lineTo((f.x + f.dx) / 2 + 6, (f.y + f.dy) / 2 - 5)
+        c.lineTo(f.dx, f.dy)
+        c.stroke()
+      }
+      if (k === 'echo' || k === 'kill' || k === 'double') {
+        const size = k === 'echo' ? f.dx : k === 'kill' ? 18 * f.dx : 12
+        circle(c, f.x, f.y, Math.min(1, a * 4) * size, col)
+      }
+      if (k === 'heal') label(c, '+ HP', Math.round(f.x), Math.round(f.y - 13 * a), mint)
+      if (!reduced && k !== 'shot' && k !== 'enemy') {
+        c.fillStyle = col
+        for (let i = 0; i < (k === 'kill' ? 28 : 7); i++) {
+          const angle = i * 2.4,
+            d = (1 - Math.exp(-a * 5)) * ((i % 5) + 1) * (k === 'kill' ? 10 : 4)
+          c.fillRect(
+            Math.round(f.x + Math.cos(angle) * d),
+            Math.round(f.y + Math.sin(angle) * d + a * a * 48),
+            2,
+            2,
+          )
+        }
+      }
+      c.globalAlpha = 1
+      return true
+    })
+    c.restore()
+    if (!reduced && this.red > 0) {
+      c.fillStyle = 'rgba(255,40,96,' + this.red + ')'
+      c.fillRect(0, 0, 480, 270)
+    }
+    this.status()
+  }
+}
