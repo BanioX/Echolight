@@ -1,3 +1,15 @@
+import { drawTide } from './art/tide'
+import {
+  trials,
+  trialIds,
+  tideScript,
+  embark,
+  isTide,
+  isLast,
+  awardTide,
+  raceSeconds,
+  type Trial,
+} from './expedition'
 import './style.css'
 import { audio } from './audio'
 import { atmosphere, wordmark } from './art/brand'
@@ -80,18 +92,47 @@ function home() {
     </div>
     <div class="menu">
       <h1><img src="${logo}" alt="Echolight"></h1>
-      <p class="sub">THE DROWNED CHOIR</p>
+      <p class="sub">BLACK TIDE</p>
       <nav>
-        ${btn('play', 'play', started ? 'Fortsetzen' : save.hard ? 'Sturm starten' : 'Spielen', 'primary big')}
+        ${btn('play', 'play', started ? 'Fortsetzen' : save.hard ? 'Kampagne · Sturm' : 'Kampagne', 'primary big')}
+        ${btn('tide', 'wave', 'Black Tide', 'expedition')}
+        ${btn('journal', 'crystal', 'Funkbuch', 'journal')}
         ${btn('shop', 'spark', 'Werkstatt')}
         ${btn('records', 'gold', 'Bestwerte')}
         ${btn('help', 'hint', 'Steuerung')}
         ${btn('settings', 'gear', 'Einstellungen')}
-        ${btn('journal', 'crystal', 'Funkbuch · ' + countEchoes() + ' / 3', 'journal')}
+
       </nav>
     </div>
-    <footer>${save.attempts ? `${icon('gold')} ${save.money} Chips` : 'Version 2.1'}</footer>
+    <footer>${save.attempts || save.tideAttempts ? `${icon('gold')} ${save.money} Chips` : 'Version 2.2'}</footer>
   </div>`
+}
+function tideMenu() {
+  const active = save.tideActive?.run
+  const options = trialIds
+    .map((id, i) => {
+      const trial = trials[id]
+      const best = save.times[id]
+      return `<button class="pick" data-act="trial-${id}">${icon(['wave', 'daily', 'heart'][i])}<span><strong>${trial.name}${best ? ' · ' + clock(best) : ''}</strong>${trial.detail}</span><b>+${trial.bonus} ◆</b></button>`
+    })
+    .join('')
+  panel(
+    'Black Tide',
+    `<canvas class="tide-banner" width="480" height="270" aria-hidden="true"></canvas>
+    <p class="transmission">${tideScript[0]}</p>
+    <div class="stack">
+    ${active ? btn('continue-tide', 'play', 'Fortsetzen · ' + names[active.stage], 'primary') + `<div class="small">${trials[active.trial].name} · ${active.hard ? 'Sturm' : 'Flut'} · ${clock(active.elapsed)}</div>` : ''}
+    <div class="small">${active ? 'Neue' : 'Wähle eine'} Expedition · ${save.hard ? 'Sturm' : 'Flut'} · eigener Spielstand</div>
+    ${options}</div><p class="tide-note small">${save.tideWins ? 'Bumerang und Splitter in der Kampagne verfügbar.' : 'Dein erster Sieg schaltet Bumerang und Splitter in der Kampagne frei.'}</p>`,
+    dismiss,
+    'wide tide',
+  )
+  drawTide(el<HTMLCanvasElement>('.tide-banner').getContext('2d')!, 9, 0, 0, true)
+}
+function startTide(id: Trial) {
+  if (save.tideActive) bankRun(save.tideActive)
+  save.tideAttempts++
+  mount(begin(embark(save, id, Math.floor(Math.random() * 4294967296))))
 }
 function options() {
   const volume = (key: 'music' | 'fx', name: string) =>
@@ -169,7 +210,7 @@ function frame(stamp: number) {
   }
   scene.draw(delta, save.reduced)
   audio.mood(
-    g.boss ? 4 : g.zone + 1,
+    isTide(g.run) ? g.run.stage - 4 : g.boss ? 4 : g.zone + 1,
     g.boss ? 1 : Math.min(1, 0.3 + g.chain * 0.25 + (g.player.fired > 0 ? 0.35 : 0)),
   )
   if (g.end) {
@@ -182,9 +223,22 @@ function countEchoes() {
   return recordings.filter((_, i) => save.echoes & (1 << i)).length
 }
 function chart(stage: number) {
+  if (stage >= 9)
+    return (
+      '<div class="chart tide-chart">' +
+      names
+        .slice(9)
+        .map(
+          (name, i) =>
+            `<span class="${stage === 9 + i ? 'now' : stage > 9 + i ? 'seen' : ''}">${i === 2 ? '✦' : '◆'}<small>${name}</small></span>`,
+        )
+        .join('') +
+      '</div>'
+    )
   return (
     '<div class="chart" aria-label="Abschnitte">' +
     names
+      .slice(0, 9)
       .map(
         (name, i) =>
           '<span class="' +
@@ -200,6 +254,22 @@ function chart(stage: number) {
   )
 }
 function journal() {
+  if (game && isTide(game.run)) {
+    const r = game.run
+    const story = tideScript
+      .slice(0, r.stage - 8)
+      .map((t, i) => `<article><h3>${names[i + 9]}</h3>${t}</article>`)
+      .join('')
+    return panel(
+      'Black Tide',
+      chart(r.stage) +
+        `<p class="gold">${trials[r.trial].name} · ${trials[r.trial].detail}</p>` +
+        story +
+        btn('close', 'back', 'Zurück'),
+      pause,
+      'wide',
+    )
+  }
   const g = game || save.active
   const stage = g?.run.stage ?? Math.max(0, save.furthest - 1)
   const logs = recordings
@@ -289,7 +359,9 @@ function mount(g: World) {
   controls?.destroy()
   popup.close()
   back = undefined
-  game = save.active = g
+  game = g
+  if (isTide(g.run)) save.tideActive = g
+  else save.active = g
   document.body.classList.add('playing')
   screen.innerHTML = `<div class="viewport"><canvas width="480" height="270" aria-label="Echolight"></canvas>
  <div class="hud">
@@ -305,12 +377,13 @@ function mount(g: World) {
   scene = new Scene(g, el('.viewport'))
   scene.draw(0, save.reduced)
   audio.pause(false)
-  save.furthest = Math.max(save.furthest, g.run.stage + 1)
+  if (!isTide(g.run)) save.furthest = Math.max(save.furthest, g.run.stage + 1)
   persist()
   if (g.end === 'clear' && g.run.stage === 8) finalChoice()
   else if (g.end === 'clear') choose(g)
   else {
     if (g.boss) audio.play('boss')
+    else if (isTide(g.run) && !g.time) audio.play('bell')
     resume()
   }
 }
@@ -318,7 +391,9 @@ function start() {
   save.surface = null
   save.detour = null
   save.attempts++
-  mount(begin(createRun(Math.floor(Math.random() * 4294967296), save.rank, save.hard, save.echoes)))
+  const r = createRun(Math.floor(Math.random() * 4294967296), save.rank, save.hard, save.echoes)
+  r.tideWon = save.tideWins > 0
+  mount(begin(r))
 }
 function pause() {
   if (!game || game.end) return
@@ -327,7 +402,7 @@ function pause() {
   const r = game.run
   panel(
     'Pause',
-    `<p class="small">${names[r.stage]} · ${clock(r.elapsed)} · ${r.coins} Chips<br>${r.mods.map((i) => upgrades[i][0]).join(' · ')}</p>
+    `<p class="small">${isTide(r) ? trials[r.trial].name + ' · ' : ''}${names[r.stage]} · ${clock(r.elapsed)} · ${r.coins} Chips<br>${r.mods.map((i) => upgrades[i][0]).join(' · ')}</p>
  ${chart(r.stage)}
  <div class="stack">
  ${btn('close', 'play', 'Weiterspielen', 'primary')}
@@ -356,6 +431,7 @@ function help() {
  <p>Halte Richtung Wand zum Klettern. Sprung stößt dich ab. Drücke in der Luft erneut auf Sprung. Längeres Halten erhöht den Sprung. Der Puls zielt automatisch.</p>
  <p>Dashe durch Gegner, um Dash und Luftsprung aufzuladen. Ein Dash wirft feindliche Schüsse zurück. Türkise Kristalle geben dir fünf Sekunden Schnellfeuer.</p>
  <p>Tippe auf den Waffennamen oder drücke Q. ${arms.map((a) => '<b>' + a.name + '</b> · ' + a.detail).join(' ')} Die Lanze wird mit dem ersten Signal oder nach ANKER verfügbar.</p>
+ <p>In Black Tide sind alle fünf Waffen verfügbar. Die Muschel blockt einen Treffer. Die Batterie löscht feindliche Geschosse und trifft Gegner in der Nähe. Spring über die Wellen der Gleiter und weiche dem Kreuzfeuer der Prismen aus.</p>
  <p>Schilde öffnen sich vor einem Schuss. Ein Dash oder die Lanze dringt sofort durch. Halte Abstand von orangefarbenen Minenrochen.</p>
  <p class="small">Gamepad im Lauf · Stick, A für Sprung, X für Feuer, B für Dash, Y für Waffenwechsel. Auf dem Handy empfehlen wir Querformat.</p>
  ${btn('close', 'check', 'Verstanden', 'primary')}`,
@@ -389,13 +465,21 @@ function records() {
  <b>Läufe</b> ${save.attempts}
  <b>Siege</b> ${save.wins}
  <b>Sturmsiege</b> ${save.hardWins}
- </div><p>Im Sturm haben Gegner 35 % mehr Energie und greifen schneller an. Gilt für neue Läufe.</p>${btn('hard', 'spark', save.hard ? 'Sturm ausschalten' : 'Sturm einschalten', 'primary')}`,
+ </div><h3>Black Tide</h3><div class="keys"><b>Siege</b> ${save.tideWins} / ${save.tideAttempts} Läufe
+ <b>Rekord</b> ${save.tideBest} Punkte
+ ${trialIds.map((id) => '<b>' + trials[id].name + '</b> ' + (save.times[id] ? clock(save.times[id]) : '—')).join(' ')}</div><p>Im Sturm haben Gegner 35 % mehr Energie und greifen schneller an. Gilt für neue Läufe.</p>${btn('hard', 'spark', save.hard ? 'Sturm ausschalten' : 'Sturm einschalten', 'primary')}`,
     dismiss,
   )
 }
 function bankRun(g: World) {
   const r = g.run
   save.money += r.coins
+  if (isTide(r)) {
+    save.tideActive = null
+    save.tideBest = Math.max(save.tideBest, r.score)
+    persist()
+    return
+  }
   save.best = Math.max(save.best, r.score)
   save.chain = Math.max(save.chain, r.chain)
   save.detour = null
@@ -408,9 +492,9 @@ function conclude(g: World) {
   const won = g.end === 'clear'
   const pending = won && g.run.stage === 8 && save.echoes === fullSignal
   if (!won) bankRun(g)
-  else if (g.run.stage === 8 && !pending) finish(g)
+  else if (isLast(g.run) && !pending) finish(g)
   else persist()
-  audio.play(won ? (g.run.stage === 8 ? 'finish' : g.boss ? 'gold' : 'win') : 'lose')
+  audio.play(won ? (isLast(g.run) ? 'finish' : g.boss ? 'gold' : 'win') : 'lose')
   const start = performance.now()
   function linger(ms: number) {
     if (g !== game) return
@@ -419,13 +503,18 @@ function conclude(g: World) {
       raf = requestAnimationFrame(linger)
       return
     }
-    if (won && g.run.stage < 8) choose(g)
+    if (won && !isLast(g.run)) choose(g)
     else if (pending) finalChoice()
     else result(g, won)
   }
   raf = requestAnimationFrame(linger)
 }
 function finish(g: World) {
+  if (isTide(g.run)) {
+    awardTide(save, g.run)
+    bankRun(g)
+    return
+  }
   save.wins++
   if (g.run.hard) save.hardWins++
   bankRun(g)
@@ -452,9 +541,9 @@ function choose(g: World) {
   panel(
     'Modul wählen',
     `<p class="small">${names[r.stage]} geschafft · ${r.hp}/${r.max} Herzen · ${r.coins} Chips</p>
-     <p class="transmission">${dispatch[r.stage + 1]}</p>
+     <p class="transmission">${isTide(r) ? tideScript[r.stage - 8] : dispatch[r.stage + 1]}</p>
     <p class="small">${r.stage === 2 ? 'Lanze online · ' : hasHatch(g) && !recovered(g) ? 'Signal verpasst · ' : ''}Wähle ein Modul für diesen Lauf.</p><div class="stack">${list}</div>
- <div class="next">Weiter zu ${names[r.stage + 1]} · +${g.boss ? 2 : 1} HP</div>`,
+ <div class="next">Weiter zu ${names[r.stage + 1]} · ${r.trial === 'depth' ? 'Keine Torheilung' : '+' + (g.boss ? 2 : 1) + ' HP'}</div>`,
     undefined,
     'wide',
   )
@@ -462,6 +551,21 @@ function choose(g: World) {
 function result(g: World, won: boolean, rescue = false) {
   const r = g.run
   audio.pause(true)
+  if (isTide(r)) {
+    const expired = r.trial === 'race' && r.elapsed >= raceSeconds
+    return panel(
+      won ? 'Der dritte Schlag' : expired ? 'Zeit abgelaufen' : 'Untergegangen',
+      `<p class="transmission">${won ? tideScript[3] : expired ? 'Die Springflut hat den Deich erreicht. Versuche, über die oberen Stege an den Gleitern vorbeizukommen.' : 'Iva zieht LUX aus der Brandung. »Versuch’s nochmal. Wirf ihre Geschosse mit dem Dash zurück.«'}</p>
+      ${won ? '<p class="gold">+' + trials[r.trial].bonus + ' Bonus-Chips' + (save.tideWins === 1 ? ' · Bumerang und Splitter für die Kampagne freigeschaltet' : '') + '</p>' : ''}
+      <div class="keys"><b>${trials[r.trial].name}</b> ${r.stage - 8} / 3
+      <b>Zeit</b> ${clock(r.elapsed)}
+      <b>Abschüsse</b> ${r.kills}
+      <b>Punkte</b> ${r.score}
+      <b>Chips gesamt</b> +${r.coins}</div>
+      <div class="stack">${btn('new', 'restart', 'Nochmal', 'primary')}${btn('tide', 'wave', 'Prüfung wechseln')}${btn('home', 'back', 'Hauptmenü')}</div>`,
+      home,
+    )
+  }
   panel(
     rescue ? 'Elf Namen' : won ? 'Licht zurück' : 'Signal verloren',
     `<p>${rescue ? 'Als LUX aufwacht, sieht er zum ersten Mal Schnee. Iva trägt ihn die Treppe hinauf. Hinter ihr kommen zehn weitere Menschen. Oben am Turm blinken elf Taschenlampen. Drei kurze Blitze. Ein langer.' : won ? 'Das Leuchtfeuer springt an. Am Horizont antworten die Schiffe. Unter dem Kai verstummt das Klopfen. Drei verborgene Signale können das Schicksal der Fähre ändern.' : 'LUX kehrt zum Leuchtturm zurück. Deine Chips kannst du in der Werkstatt ausgeben.'}</p>
@@ -475,6 +579,16 @@ function result(g: World, won: boolean, rescue = false) {
   )
 }
 function act(a: string) {
+  for (const id of trialIds) {
+    if (a === 'trial-' + id && save.tideActive)
+      return panel(
+        'Expedition ersetzen?',
+        `<p>Dein Lauf in ${names[save.tideActive.run.stage]} endet hier. Die Chips bleiben dir. Deine Kampagne bleibt gespeichert.</p>
+      <div class="stack">${btn('begin-' + id, 'wave', trials[id].name + ' starten')}${btn('close', 'back', 'Abbrechen', 'primary')}</div>`,
+        tideMenu,
+      )
+    if (a === 'trial-' + id || a === 'begin-' + id) return startTide(id)
+  }
   if (a.startsWith('buy-')) {
     const i = Number(a.slice(4)),
       price = cost(save.rank[i])
@@ -488,13 +602,20 @@ function act(a: string) {
     return
   }
   if (a.startsWith('mod-') && game?.end === 'clear') {
-    save.detour = null
+    if (!isTide(game.run)) save.detour = null
     advance(game.run, Number(a.slice(4)))
     audio.play('upgrade')
     mount(begin(game.run))
     return
   }
   switch (a) {
+    case 'tide':
+      if (game) home()
+      tideMenu()
+      break
+    case 'continue-tide':
+      if (save.tideActive) mount(save.tideActive)
+      break
     case 'swap':
       if (game && !game.end && !popup.open) changeWeapon(game)
       break
@@ -542,6 +663,7 @@ function act(a: string) {
       )
       break
     case 'new':
+      if (game && isTide(game.run)) return startTide(game.run.trial)
       if (game && save.active) bankRun(game)
       start()
       break
@@ -559,7 +681,7 @@ function act(a: string) {
       save.hard = !save.hard
       notify(
         (save.hard ? 'Sturm · Stärkere Gegner und mehr Beschuss' : 'Flut · Normaler Beschuss') +
-          (save.active ? ' ab dem nächsten Lauf.' : ''),
+          (save.active || save.tideActive ? ' ab dem nächsten Lauf.' : ''),
       )
       persist()
       home()

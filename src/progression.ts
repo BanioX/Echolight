@@ -8,8 +8,11 @@ export const names = [
   'Himmelsbrücke',
   'Serverkrone',
   'Das letzte Licht',
+  'Sturmdeich',
+  'Glockenriff',
+  'Flutkammer',
 ]
-export const bosses = ['ANKER • 01', 'PYRA • 02', 'NOX • 03']
+export const bosses = ['ANKER • 01', 'PYRA • 02', 'NOX • 03', 'SIRENE • 04']
 export const shop = [
   ['Panzerung', 'Ein zusätzliches Herz beim Start.', 'heart'],
   ['Impuls', 'Puls und Dash verursachen 10 % mehr Schaden.', 'pulse'],
@@ -29,6 +32,9 @@ export const upgrades = [
   ['Lebensfunke', 'Jeder fünfte Abschuss heilt ein Herz.', 'heart'],
   ['Schub', 'Puls und Dash sind 25 % stärker.', 'spark'],
   ['Zeitkern', 'Feindliche Schüsse fliegen 25 % langsamer.', 'daily'],
+  ['Tiefenstern', 'Sturzschläge feuern neun durchdringende Strahlen.', 'spark'],
+  ['Gegenstrom', 'Rückwürfe laden den Dash und geben 3 Sekunden Boost.', 'dash'],
+  ['Notpanzer', 'Schild, sobald der nächste Treffer tödlich wäre.', 'crystal'],
 ] as const
 export function createRun(seed: number, rank = [0, 0, 0], hard = false, echoes = 0) {
   const max = 6 + rank[0]
@@ -36,6 +42,8 @@ export function createRun(seed: number, rank = [0, 0, 0], hard = false, echoes =
     seed,
     echoes,
     weapon: 0,
+    tideWon: false,
+    trial: 'crossing' as 'crossing' | 'race' | 'depth',
     rank: [...rank],
     hard,
     stage: 0,
@@ -52,19 +60,27 @@ export function createRun(seed: number, rank = [0, 0, 0], hard = false, echoes =
 export type Run = ReturnType<typeof createRun>
 export function offers(run: Run) {
   let state = (run.seed + run.stage * 7159) >>> 0
-  const pool = upgrades.map((_, id) => id).filter((i) => !run.mods.includes(i))
+  // Preserve the original campaign draws. Reserve one slot for a tide module while any remain.
+  const available = upgrades.map((_, id) => id).filter((i) => !run.mods.includes(i))
+  const classic = available.filter((id) => id < 12)
+  const tide = available.filter((id) => id >= 12)
   const choices = []
   for (let i = 0; i < 3; i++) {
+    const pool = run.stage >= 9 && i === 0 && tide.length ? tide : classic
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     choices.push(pool.splice(Math.floor((state / 4294967296) * pool.length), 1)[0])
   }
   return choices
 }
 export function advance(run: Run, id: number) {
-  if (!offers(run).includes(id) || run.stage >= 8) return
+  if (!offers(run).includes(id) || run.stage === 8 || run.stage >= 11) return
   run.mods.push(id)
   if (id === 2) run.max++
   run.stage++
+  if (run.trial === 'depth') {
+    if (id === 2) run.hp = Math.min(run.max, run.hp + 3)
+    return
+  }
   run.hp = Math.min(run.max, run.hp + (id === 2 ? 3 : 0) + (run.stage % 3 === 0 ? 2 : 1))
 }
 export function clock(time: number) {

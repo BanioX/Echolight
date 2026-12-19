@@ -1,4 +1,4 @@
-# Echolight 2.1 für Windows ARM64
+# Echolight 2.2 für Windows ARM64
 
 Öffne `Echolight-Setup-ARM64.exe` auf deinem Windows-PC mit Qualcomm Snapdragon. Das Setup installiert das Spiel für dein Benutzerkonto unter `%LOCALAPPDATA%\Programs\Echolight` und legt Verknüpfungen auf dem Desktop und im Startmenü an. Das Spiel läuft offline. Plane rund 400 MB freien Platz für die Installation ein.
 

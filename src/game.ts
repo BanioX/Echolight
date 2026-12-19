@@ -1,5 +1,9 @@
+import { tideSalvo } from './tideEnemies'
 import type { Sound } from './audio'
-import { chamber, atHatch, recovered, sealX } from './depths'
+import { arms, chamber, atHatch, recovered, sealX } from './depths'
+import { tideTerrain } from './tideTerrain'
+import { raceSeconds } from './expedition'
+import { tideDive, tideHurt, tideParry, tideShield } from './tideMods'
 import { terrain } from './terrain'
 import type { Run } from './progression'
 
@@ -23,6 +27,7 @@ export type Shot = Point & {
   echo: boolean
   gun?: number
   struck?: number[]
+  returning?: boolean
 }
 export type Enemy = Point & {
   kind: string
@@ -50,23 +55,10 @@ const dist = (x: number, y: number) => Math.sqrt(x * x + y * y)
 const approach = (a: number, b: number, n: number) => a + clamp(b - a, -n, n)
 
 function enemy(kind: string, x: number, y: number, elite: boolean, boss: boolean, run: Run): Enemy {
-  const hp =
-    (boss
-      ? [76, 118, 170][Math.floor(run.stage / 3)]
-      : (elite
-          ? 14
-          : kind === 'sentry'
-            ? 8
-            : kind === 'sniper'
-              ? 4
-              : kind === 'manta'
-                ? 6
-                : kind === 'pod'
-                  ? 5
-                  : kind === 'crab'
-                    ? 3
-                    : 2) +
-        Math.floor(run.stage / 3) * (elite ? 4 : 1)) * (run.hard ? 1.35 : 1)
+  const zone = Math.floor(run.stage / 3)
+  const base: Record<string, number> = { sentry: 8, sniper: 4, manta: 6, pod: 5, crab: 3, skater: 4, prism: 4 }
+  const health = boss ? [76, 118, 170, 166][zone] : elite ? 14 + zone * 4 : (base[kind] ?? 2) + zone
+  const hp = health * (run.hard ? 1.35 : 1)
   return {
     kind,
     x,
@@ -91,15 +83,21 @@ function enemy(kind: string, x: number, y: number, elite: boolean, boss: boolean
   }
 }
 export function begin(run: Run, vault = false) {
-  const map = vault ? chamber(Math.floor(run.stage / 3)) : terrain(run.stage, run.seed)
+  const map =
+    run.stage >= 9
+      ? tideTerrain(run.stage, run.seed)
+      : vault
+        ? chamber(Math.floor(run.stage / 3))
+        : terrain(run.stage, run.seed)
   const boss = run.stage % 3 === 2,
-    zone = Math.floor(run.stage / 3)
+    zone = Math.min(2, Math.floor(run.stage / 3))
   const enemies = map.enemies.map((e) => enemy(e.kind, e.x, e.y, !!e.elite, false, run))
   if (run.hard && !boss && !vault) {
     enemies.push(enemy('manta', 484, 56, false, false, run))
     enemies.push(enemy('sniper', map.width - 740, 66, false, false, run))
   }
-  if (boss) enemies.push(enemy(['warden', 'serpent', 'core'][zone], 350, 91, true, true, run))
+  if (boss)
+    enemies.push(enemy(run.stage === 11 ? 'siren' : ['warden', 'serpent', 'core'][zone], 350, 91, true, true, run))
   const y = map.platforms[0].y
   return {
     run,
@@ -115,7 +113,7 @@ export function begin(run: Run, vault = false) {
     events: [] as Effect[],
     end: '' as '' | 'dead' | 'clear',
     freeze: 0,
-    shield: run.mods.includes(8),
+    shield: run.mods.includes(8) || tideShield(run),
     fury: 0,
     chain: 0,
     chainTime: 0,
@@ -158,7 +156,10 @@ function hurt(g: World, from: number, pit = false) {
   const p = g.player
   if (!pit && (p.inv > 0 || p.dash > 0)) return
   if (g.shield) g.shield = false
-  else g.run.hp = Math.max(0, g.run.hp - 1)
+  else {
+    g.run.hp = Math.max(0, g.run.hp - (g.run.trial === 'depth' ? 2 : 1))
+    tideHurt(g)
+  }
   p.inv = g.run.hard ? 0.9 : 1.15
   p.diving = false
   p.wall = 0
@@ -229,35 +230,28 @@ function shoot(g: World) {
   const a = Math.atan2(dy, dx)
   if (Math.abs(dx) > 4 && Math.abs(p.vx) < 15) p.face = Math.sign(dx)
   const gun = g.run.weapon
+  const arm = arms[gun]
   const spread = gun === 1
-  const lance = gun === 2
   for (let i = spread ? -2 : 0; i <= (spread ? 2 : 0); i++) {
-    const s = shot(g, p.x, p.y - 12, a + i * 0.18, lance ? 635 : spread ? 355 : 400, false)
+    const s = shot(g, p.x, p.y - 12, a + i * 0.18, arm.speed, false)
     s.gun = gun
-    if (spread) {
-      s.life = 0.34
-      s.power *= 0.94
-    }
-    if (lance) {
-      s.life = 0.72
-      s.power *= 3.8
-      s.struck = []
-    }
+    s.power *= arm.power
+    if (spread) s.life = 0.34
+    if (gun === 2) s.life = 0.72
+    if (gun === 3) s.life = g.boss ? 0.75 : 0.43
+    if (gun === 2 || gun === 3) s.struck = []
   }
   if (has(g, 0)) shot(g, p.x - 9 * Math.cos(a), p.y - 12 - 9 * Math.sin(a), a, 388, false, true)
-  emit(
-    g,
-    lance ? 'lance' : spread ? 'scatter' : 'shot',
-    p.x + 10 * Math.cos(a),
-    p.y - 12 + 10 * Math.sin(a),
-    Math.cos(a),
-    Math.sin(a),
-  )
-  p.cool = (spread ? 0.53 : lance ? 0.65 : 0.185) / (has(g, 4) ? 1.35 : 1) / (g.fury > 0 ? 1.6 : 1)
+  emit(g, arm.sound, p.x + 10 * Math.cos(a), p.y - 12 + 10 * Math.sin(a), Math.cos(a), Math.sin(a))
+  p.cool = arm.cool / (has(g, 4) ? 1.35 : 1) / (g.fury > 0 ? 1.6 : 1)
   p.fired = 0.095
 }
 export function changeWeapon(g: World) {
-  g.run.weapon = (g.run.weapon + 1) % (g.run.echoes || g.run.stage >= 3 ? 3 : 2)
+  const r = g.run
+  const available = [0, 1]
+  if (r.echoes || r.stage >= 3) available.push(2)
+  if (r.tideWon || r.stage >= 9) available.push(3, 4)
+  r.weapon = available[(available.indexOf(r.weapon) + 1) % available.length]
   emit(g, 'switch', g.player.x, g.player.y - 12)
 }
 function movement(g: World, k: Input) {
@@ -411,6 +405,7 @@ function movement(g: World, k: Input) {
     g.freeze = 0.055
     emit(g, 'impact', p.x, p.y)
     emit(g, 'echo', p.x, p.y, 52)
+    tideDive(g, shot)
     if (g.vault && Math.abs(p.x - sealX(g)) <= 26 && p.y === 204) g.passage = 'relic'
     for (const e of g.enemies) if (dist(e.x - p.x, e.y - p.y) < 54) damage(g, e, 6 * force(g))
   }
@@ -435,6 +430,7 @@ function collect(g: World) {
   g.map.pickups = g.map.pickups.filter((o) => {
     const d = dist(o.x - p.x, o.y - p.y + 12)
     if (o.kind === 'heart' && r.hp >= r.max) return true
+    if (o.kind === 'shell' && g.shield) return true
     if (d < (has(g, 6) ? 100 : 26)) {
       if (d > 15) {
         o.x += (p.x - o.x) * dt * 14
@@ -443,6 +439,22 @@ function collect(g: World) {
         if (o.kind === 'heart') {
           r.hp = Math.min(r.max, r.hp + 2)
           emit(g, 'heal', o.x, o.y)
+        }
+        if (o.kind === 'shell') {
+          g.shield = true
+          emit(g, 'pickup', o.x, o.y)
+          emit(g, 'echo', p.x, p.y - 12, 32)
+        }
+        if (o.kind === 'battery') {
+          emit(g, 'bell', o.x, o.y)
+          emit(g, 'echo', o.x, o.y, 240)
+          for (const e of g.enemies) {
+            if (e.hp <= 0 || e.x < g.cam || e.x > g.cam + 480 || e.y < 0 || e.y > 270) continue
+            emit(g, 'spark', o.x, o.y, e.x, e.y)
+            damage(g, e, 8 * force(g))
+          }
+          // Catch the shrapnel from any mantas destroyed by the discharge too.
+          g.shots = g.shots.filter((s) => !s.hostile)
         }
         if (o.kind === 'gem') {
           r.coins += 5
@@ -468,10 +480,19 @@ function volley(g: World, e: Enemy, count: number, gap: number, speed: number, a
 // Telegraph each attack before committing to the target. The second phase
 // shortens recovery and adds a projectile to each side of the pattern.
 function attack(g: World, e: Enemy) {
-  const p = g.player
   const low = e.hp / e.max < 0.5
   const angle = Math.atan2(e.ty - e.y, e.tx - e.x)
   const quick = (g.run.hard ? 0.8 : 1) * (low && e.boss ? 0.78 : 1)
+  const rays = tideSalvo(e, g.run.hard)
+  if (rays) {
+    for (const r of rays) shot(g, r.x, r.y, r.angle, r.speed, true)
+    emit(g, 'enemy', e.x, e.y)
+    if (e.boss) {
+      e.phase = (e.phase + 1) % (low ? 5 : 4)
+      e.cool = 1.82 * quick
+    } else e.cool = (e.elite ? 1.5 : 2.2) * quick
+    return
+  }
   if (e.boss) {
     const i = e.phase++ % 3
     if (g.run.hard && i !== 1) volley(g, e, 6, Math.PI / 3, 72, angle + 0.4)
@@ -520,11 +541,19 @@ function enemies(g: World) {
     if (e.hp <= 0 || e.x < g.cam - 65 || e.x > g.cam + 512) continue
     e.touch -= dt
     e.flash -= dt
-    e.age += dt
+    const tide = e.kind === 'siren' || e.kind === 'prism' || e.kind === 'skater'
+    // Hold the firing position until the telegraphed paths have been launched.
+    if (!tide || !e.charge) e.age += dt
     const dx = p.x - e.x,
       dy = p.y - 12 - e.y
     e.face = dx < 0 ? -1 : 1
-    if (e.kind === 'crab') e.x = e.ox + Math.sin(e.age * 2) * 17
+    if (e.kind === 'skater') {
+      e.x = e.ox + Math.sin(e.age * 3.6) * 16
+      if (e.charge) e.face = e.tx < e.x ? -1 : 1
+    } else if (e.kind === 'siren') {
+      e.x = e.ox - 110 + 135 * Math.cos(e.age * 0.94 + 0.62)
+      e.y = e.oy + 16 + Math.sin(e.age * 1.88 - 0.55) * 30
+    } else if (e.kind === 'crab') e.x = e.ox + Math.sin(e.age * 2) * 17
     else if (e.kind !== 'pod' && e.kind !== 'sentry') {
       if (dist(e.vx, e.vy) > 6) {
         e.x = clamp(e.x + e.vx * dt, 25, g.map.width - 25)
@@ -538,10 +567,12 @@ function enemies(g: World) {
         e.y = approach(e.y, ty, dt * 70)
       }
     }
-    if (e.boss || ((e.kind !== 'crab' || e.elite) && dist(dx, dy) < (e.kind === 'sniper' ? 315 : 254))) {
+    const inRange = (e.kind !== 'crab' || e.elite) && dist(dx, dy) < (e.kind === 'sniper' ? 315 : 254)
+    if (e.boss || (tide && e.charge > 0) || inRange) {
       e.cool -= dt
-      const tele = e.kind === 'sniper' ? 0.78 : e.boss ? 0.56 : 0.4
+      const tele = e.kind === 'sniper' || e.kind === 'siren' ? 0.78 : tide || e.boss ? 0.56 : 0.4
       if (e.cool <= tele && e.charge === 0) {
+        if (e.kind === 'siren') emit(g, 'siren', e.x, e.y)
         e.tx = p.x
         e.ty = p.y - 11
       }
@@ -571,14 +602,65 @@ function enemies(g: World) {
   }
   g.enemies = g.enemies.filter((e) => e.hp > 0)
 }
+function guarded(e: Enemy, dx: number) {
+  return e.kind === 'sentry' && e.charge <= 0 && dx * e.face < 0
+}
+function explode(g: World, s: Shot, direct?: Enemy) {
+  const radius = 72
+  emit(g, 'echo', s.x, s.y, radius)
+  for (const e of g.enemies) {
+    if (e === direct || e.hp <= 0 || dist(e.x - s.x, e.y - s.y) > radius) continue
+    if (guarded(e, e.x - s.x)) emit(g, 'guard', e.x, e.y)
+    else damage(g, e, s.power * 0.75)
+  }
+}
+function strike(g: World, s: Shot, e: Enemy) {
+  s.struck?.push(e.ox)
+  if (!s.echo && s.gun !== 2 && guarded(e, s.vx)) {
+    emit(g, 'guard', s.x, s.y)
+  } else {
+    damage(g, e, s.power)
+    if (has(g, 3)) {
+      const next = nearest(g, e.x, e.y, 114, e)
+      if (next) {
+        damage(g, next, s.power * 0.8)
+        emit(g, 'spark', e.x, e.y, next.x, next.y)
+      }
+    }
+  }
+  if (s.gun === 4) explode(g, s, e)
+}
 function projectiles(g: World) {
   const p = g.player
   const keep: Shot[] = []
   for (const s of g.shots) {
     s.life -= dt
+    // A blade can hit each enemy once per leg. Steer toward the current catch
+    // point every tick, so jumping or dashing changes its path through the crowd.
+    if (
+      s.gun === 3 &&
+      !s.returning &&
+      (s.life <= 0 || s.x <= g.cam || s.x >= g.cam + 480 || s.y <= 5 || s.y >= 265)
+    ) {
+      s.returning = true
+      s.struck = []
+      s.life = 1.6
+    }
+    if (s.returning) {
+      const dx = p.x - s.x,
+        dy = p.y - 12 - s.y
+      const distance = dist(dx, dy)
+      if (distance < 9) continue
+      s.vx = (540 * dx) / distance
+      s.vy = (540 * dy) / distance
+    }
     s.x += s.vx * dt
     s.y += s.vy * dt
-    if (s.life <= 0 || s.x < g.cam - 80 || s.x > g.cam + 560 || s.y < 0 || s.y > 270) continue
+    if (s.x < g.cam - 80 || s.x > g.cam + 560 || s.y < 0 || s.y > 270) continue
+    if (s.life <= 0) {
+      if (s.gun === 4) explode(g, s)
+      continue
+    }
     if (s.hostile) {
       if (dist(s.x - p.x, s.y - p.y + 12) < (p.dash > 0 ? 24 : 10)) {
         if (p.dash > 0) {
@@ -590,6 +672,7 @@ function projectiles(g: World) {
           s.power = 4 * force(g)
           s.echo = true
           emit(g, 'echo', s.x, s.y, 12)
+          tideParry(g)
         } else {
           hurt(g, s.x)
           continue
@@ -601,19 +684,7 @@ function projectiles(g: World) {
           e.hp > 0 && !s.struck?.includes(e.ox) && dist(e.x - s.x, e.y - s.y) < (e.boss ? 29 : e.elite ? 17 : 13),
       )
       if (e) {
-        if (e.kind === 'sentry' && e.charge <= 0 && !s.echo && s.gun !== 2 && s.vx * e.face < 0) {
-          emit(g, 'guard', s.x, s.y)
-          continue
-        }
-        s.struck?.push(e.ox)
-        damage(g, e, s.power)
-        if (has(g, 3)) {
-          const next = nearest(g, e.x, e.y, 114, e)
-          if (next) {
-            damage(g, next, s.power * 0.8)
-            emit(g, 'spark', e.x, e.y, next.x, next.y)
-          }
-        }
+        strike(g, s, e)
         if (!s.struck) continue
       }
     }
@@ -629,6 +700,11 @@ export function tick(g: World, input: Input) {
   }
   g.time += dt
   g.run.elapsed += dt
+  if (g.run.trial === 'race' && g.run.elapsed >= raceSeconds) {
+    g.end = 'dead'
+    emit(g, 'fall', g.player.x, g.player.y)
+    return
+  }
   g.chainTime -= dt
   g.fury -= dt
   if (g.chainTime <= 0) g.chain = 0

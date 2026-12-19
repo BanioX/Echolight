@@ -28,8 +28,8 @@ Resource.IconGroupEntry.replaceIconsForResource(
   Data.IconFile.from(ico).icons.map((v) => v.data),
 )
 const version = Resource.VersionInfo.fromEntries(res.entries)[0]
-version.setFileVersion(2, 1, 0, 0, 1033)
-version.setProductVersion(2, 1, 0, 0, 1033)
+version.setFileVersion(2, 2, 0, 0, 1033)
+version.setProductVersion(2, 2, 0, 0, 1033)
 version.setStringValues(
   { lang: 1033, codepage: 1200 },
   {

@@ -1,5 +1,8 @@
 // All coordinates are native pixels. Only the loose pickups and gates need
 // another draw each frame. Cliffs, docks and their dressing use a stable seed.
+import type { Terrain } from '../terrain'
+
+type Pickup = Terrain['pickups'][number]['kind']
 type Context = CanvasRenderingContext2D
 const ink = '#080819'
 const steel = '#484667'
@@ -317,6 +320,42 @@ const gem = [
   '....bbm....',
   '.....m.....',
 ]
+const battery = [
+  '....#####....',
+  '...#wwyya#...',
+  '.###########.',
+  '.#wyyyyyyya#.',
+  '.#y##wwy##a#.',
+  '.#y#wwy###a#.',
+  '.#y#wwwww#a#.',
+  '.#y###yww#a#.',
+  '.#y##yww##a#.',
+  '.#y##ww###a#.',
+  '.#yyyyyyyya#.',
+  '.#aaaaaaaaa#.',
+  '..#########..',
+]
+const shell = [
+  '.....###.....',
+  '...##www##...',
+  '.##wwctttt##.',
+  '#wcttmmmtttc#',
+  '#wtmmmbbbbmt#',
+  '#ctmmcwcbbmt#',
+  '#ctmmwwwbbmt#',
+  '.#tmmctcbbt#.',
+  '.#ctmmbbbtm#.',
+  '..#ctbbbtm#..',
+  '...#ctttm#...',
+  '....#ctm#....',
+  '.....###.....',
+]
+const sprites: Record<Exclude<Pickup, 'coin'>, [string[], string]> = {
+  gem: [gem, '#1ef7f2'],
+  heart: [heart, '#ff336a'],
+  battery: [battery, '#ff9922'],
+  shell: [shell, '#3cb6ff'],
+}
 const palette: Record<string, string> = {
   '#': ink,
   w: '#ffffeb',
@@ -326,9 +365,11 @@ const palette: Record<string, string> = {
   c: '#96fffa',
   m: '#0a9db8',
   b: '#2878cb',
+  y: '#ffe445',
+  a: '#ff8524',
 }
 
-export function loot(ctx: Context, kind: string, x: number, y: number, t: number) {
+export function loot(ctx: Context, kind: Pickup, x: number, y: number, t: number) {
   const phase = t * 4 + x * 0.045
   const p = new Pen(ctx, Math.round(x), Math.round(y + Math.sin(phase) * 1.6))
   if (kind === 'coin') {
@@ -347,12 +388,14 @@ export function loot(ctx: Context, kind: string, x: number, y: number, t: number
       p.box(-2, -3, 3, 1, '#fffaca')
     }
   } else {
-    p.halo(0, 0, 13, kind === 'heart' ? '#ff336a' : '#1ef7f2')
-    const rows = kind === 'heart' ? heart : gem
+    const [rows, glow] = sprites[kind] ?? sprites.gem
+    const left = Math.floor(rows[0].length / 2)
+    const top = Math.floor(rows.length / 2)
+    p.halo(0, 0, rows.length > 11 ? 17 : 13, glow)
     for (let i = 0; i < rows.length; i++) {
       for (let j = 0; j < rows[i].length; j++) {
         const c = palette[rows[i][j]]
-        if (c) p.dot(j - 5, i - 5, c)
+        if (c) p.dot(j - left, i - top, c)
       }
     }
   }

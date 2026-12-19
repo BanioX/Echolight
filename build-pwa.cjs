@@ -3,7 +3,7 @@ let html = fs.readFileSync('dist/index.html', 'utf8')
 html = html.replace(
   '<title>Echolight</title>',
   `<title>Echolight</title>
-    <meta name="echolight-offline" content="2.1">
+    <meta name="echolight-offline" content="2.2">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Echolight">

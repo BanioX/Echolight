@@ -1,3 +1,4 @@
+import { trialIds } from './expedition'
 import type { World } from './game'
 const key = 'echolight.arcade.v2'
 function fresh() {
@@ -19,6 +20,11 @@ function fresh() {
     rescued: false,
     detour: null as World | null,
     surface: null as World | null,
+    tideActive: null as World | null,
+    tideWins: 0,
+    tideBest: 0,
+    tideAttempts: 0,
+    times: { crossing: 0, race: 0, depth: 0 },
     active: null as World | null,
   }
 }
@@ -34,12 +40,47 @@ export function read() {
       !s.rank.every((n: number) => Number.isInteger(n) && n >= 0 && n <= 3)
     )
       return value
-    for (const k of ['money', 'attempts', 'wins', 'hardWins', 'best', 'chain', 'furthest', 'music', 'fx'] as const)
+    for (const k of [
+      'tideWins',
+      'tideBest',
+      'tideAttempts',
+      'money',
+      'attempts',
+      'wins',
+      'hardWins',
+      'best',
+      'chain',
+      'furthest',
+      'music',
+      'fx',
+    ] as const)
       if (Number.isSafeInteger(s[k]) && s[k] >= 0) value[k] = s[k]
     for (const k of ['hard', 'muted', 'reduced'] as const) if (typeof s[k] === 'boolean') value[k] = s[k]
     value.rank = s.rank
     value.echoes = Number(s.echoes) & 7
     value.rescued = !!s.rescued
+    for (const id of trialIds) {
+      const time = s.times?.[id]
+      if (Number.isFinite(time) && time > 0) value.times[id] = time
+    }
+    const w = s.tideActive
+    if (
+      w?.run &&
+      [9, 10, 11].includes(w.run.stage) &&
+      trialIds.includes(w.run.trial) &&
+      w.run.hp > 0 &&
+      Number.isFinite(w.run.elapsed) &&
+      w.run.elapsed >= 0 &&
+      (!w.end || (w.end === 'clear' && w.run.stage < 11)) &&
+      !w.vault &&
+      w.map?.platforms?.length &&
+      w.player &&
+      Array.isArray(w.shots) &&
+      Array.isArray(w.events) &&
+      Array.isArray(w.enemies) &&
+      Array.isArray(w.run.mods)
+    )
+      value.tideActive = w
     if (s.surface?.map?.platforms?.length && s.active?.vault) value.surface = s.surface
     const a = s.active
     if (
@@ -58,6 +99,8 @@ export function read() {
       a.passage ??= ''
       a.run.echoes ??= value.echoes
       a.run.weapon ??= 0
+      a.run.trial = 'crossing'
+      a.run.tideWon = value.tideWins > 0
       a.player.wall ??= 0
       a.player.kick ??= 0
       a.player.diving ??= false

@@ -945,7 +945,6 @@ canvas {
   font-weight: 700;
 }
 .journal {
-  grid-column: span 2;
   background: linear-gradient(90deg, #191734ed, #252140c9);
   color: #d6c5ff;
   letter-spacing: 0.075em;
@@ -1105,4 +1104,40 @@ canvas {
 }
 .reduced .radio {
   display: none;
+}
+
+/* Black Tide */
+.expedition {
+  background: linear-gradient(#225068, #142643);
+  border-color: #57c9d2;
+  color: #a7fff2;
+  font-weight: bold;
+}
+.tide-banner {
+  display: block;
+  width: 100%;
+  height: clamp(58px, 14vh, 138px);
+  object-fit: cover;
+  object-position: 50% 38%;
+  image-rendering: pixelated;
+  margin-bottom: 0.9rem;
+  clip-path: var(--cut);
+}
+.tide .tide-note {
+  margin: 1rem 0 0;
+  color: var(--gold);
+}
+.tide-chart {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-height: 540px) {
+  .tide-banner {
+    display: none;
+  }
+  .tide .stack {
+    gap: 5px;
+  }
+  .tide .pick {
+    min-height: 47px;
+  }
 }

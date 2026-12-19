@@ -25,6 +25,10 @@ export type Sound =
   | 'lance'
   | 'guard'
   | 'switch'
+  | 'boomerang'
+  | 'burst'
+  | 'bell'
+  | 'siren'
 
 // Mindestabstand in Sekunden, vor dem Erzeugen von Audio-Knoten geprüft.
 const gaps: Partial<Record<Sound, number>> = {
@@ -39,6 +43,10 @@ const gaps: Partial<Record<Sound, number>> = {
   fall: 0.36,
   echo: 0.25,
   checkpoint: 0.6,
+  boomerang: 0.16,
+  burst: 0.14,
+  bell: 0.16,
+  siren: 0.95,
 }
 
 // Bass und drei eng geführte Stimmen in MIDI-Notennummern. Gemeinsame Töne
@@ -49,6 +57,14 @@ const g = [43, 59, 62, 69]
 const f = [41, 57, 60, 64]
 const bb = [34, 57, 62, 65]
 const am = [45, 55, 60, 64]
+const gm = [43, 58, 62, 69]
+const eb = [39, 55, 62, 67]
+const a7 = [33, 55, 61, 64]
+
+const storm = 5
+const reef = 6
+const chamber = 7
+
 // Das Antwortmuster wählt Akkordstimmen in Achteln, 0 lässt Luft.
 // Kick und Bass in Sechzehnteln. O hebt den Bass um eine Oktave an.
 const scores = [
@@ -86,6 +102,94 @@ const scores = [
     answer: [3, 1, 0, 2, 1, 0, 3, 2],
     kick: 'x..xx...x..xx.x.',
     bass: 'x.xxO.xxO.xxO.x.',
+  },
+  // Sturmdeich · Drei kurze Schläge und ein langer gegen die Brandung.
+  {
+    bpm: 132,
+    bars: [dm, gm, bb, a7, dm, c, gm, a7],
+    answer: [0, 3, 2, 0, 1, 0, 2, 0],
+    kick: 'x.....x.....x.x.',
+    bass: 'x..O..x..O..x..O',
+    lead: [
+      [
+        [0, 74, 1],
+        [1, 77, 1],
+        [2, 81, 1],
+        [3, 79, 6],
+        [12, 77, 2],
+        [15, 74, 4],
+        [22, 70, 2],
+        [24, 73, 4],
+      ],
+      [
+        [0, 74, 1],
+        [1, 77, 1],
+        [2, 81, 1],
+        [3, 84, 6],
+        [11, 79, 3],
+        [16, 82, 3],
+        [20, 79, 3],
+        [24, 76, 5],
+      ],
+    ],
+  },
+  // Glockenriff · Im halben Tempo antwortet die tiefere Glocke.
+  {
+    bpm: 96,
+    bars: [gm, dm, eb, bb, gm, f, eb, dm],
+    answer: [0, 0, 1, 0, 0, 3, 0, 2],
+    kick: 'x..x........x...',
+    bass: 'x.....O...x.....',
+    lead: [
+      [
+        [0, 79, 5],
+        [6, 74, 2],
+        [9, 69, 5],
+        [16, 75, 3],
+        [20, 79, 3],
+        [23, 74, 6],
+      ],
+      [
+        [0, 67, 3],
+        [3, 70, 3],
+        [6, 74, 2],
+        [9, 77, 5],
+        [16, 79, 4],
+        [21, 75, 3],
+        [24, 74, 6],
+      ],
+    ],
+  },
+  // Flutkammer · Die Maschine kehrt das Klopfzeichen um.
+  {
+    bpm: 156,
+    bars: [dm, eb, dm, a7, bb, gm, eb, a7],
+    answer: [1, 3, 0, 1, 2, 0, 3, 2],
+    kick: 'x..x..x.x..x..x.',
+    bass: 'x.Ox..Oxx.Ox..Ox',
+    lead: [
+      [
+        [0, 74, 5],
+        [5, 72, 1],
+        [6, 69, 1],
+        [7, 65, 1],
+        [8, 75, 5],
+        [16, 74, 3],
+        [20, 69, 3],
+        [24, 73, 6],
+      ],
+      [
+        [0, 77, 5],
+        [5, 74, 1],
+        [6, 70, 1],
+        [7, 69, 1],
+        [8, 67, 5],
+        [14, 70, 2],
+        [16, 75, 5],
+        [22, 79, 2],
+        [24, 81, 6],
+      ],
+    ],
   },
 ]
 
@@ -230,11 +334,26 @@ function synth(ctx: AudioContext) {
     }
   }
 
+  // Leicht unharmonische Teiltöne klingen schneller aus als der Glockenton.
+  function chime(out: AudioNode, t: number, note: number, length: number, volume: number) {
+    tone(out, 'sine', t, note, length, volume)
+    tone(out, 'sine', t, note + 15.1, length * 0.57, volume * 0.25)
+    tone(out, 'sine', t, note + 24.6, length * 0.23, volume * 0.14)
+  }
+
   // Ein Puffer liefert das Material für Hi-Hats, Snare und Effekte.
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
   const data = noise.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-  function burst(out: AudioNode, t: number, length: number, volume: number, from: number, to = from) {
+  function burst(
+    out: AudioNode,
+    t: number,
+    length: number,
+    volume: number,
+    from: number,
+    to = from,
+    attack = 0.002,
+  ) {
     const source = ctx.createBufferSource()
     source.buffer = noise
     const filter = ctx.createBiquadFilter()
@@ -244,7 +363,7 @@ function synth(ctx: AudioContext) {
     filter.frequency.exponentialRampToValueAtTime(to, t + length)
     const level = bus(out, 0)
     level.gain.setValueAtTime(0, t)
-    level.gain.linearRampToValueAtTime(volume, t + 0.002)
+    level.gain.linearRampToValueAtTime(volume, t + attack)
     level.gain.exponentialRampToValueAtTime(0.0001, t + length)
     source.connect(filter).connect(level)
     source.start(t, Math.random() * 0.3, length)
@@ -261,12 +380,19 @@ function synth(ctx: AudioContext) {
       tone(drums, 'sine', t, 48, 0.21, 0.32, 0.002, 0.032, 27)
       burst(drums, t, 0.024, 0.12, 3000, 700)
     }
+    if (area === storm && tick === 12) {
+      burst(drums, t, 0.69, 0.12, 360, 3800, length * 4)
+    }
+    if (area === chamber && (tick === 3 || tick === 11)) {
+      chime(drums, t, tick === 3 ? 62 : 61, 0.13, 0.07)
+      burst(drums, t, 0.15, 0.13, 4800, 850)
+    }
     const fill = bar % 4 === 3 && tick >= 14 && (intensity > 0.5 || area === 4)
-    if (tick === 4 || tick === 12 || fill) {
+    if (area === reef ? tick === 8 : tick === 4 || tick === 12 || fill) {
       tone(drums, 'triangle', t, 59, 0.11, 0.11, 0.002, 0, 48)
       burst(drums, t, 0.19, fill ? 0.13 : 0.24, 2800, 1000)
     }
-    if (tick % 2 === 0 || (intensity > 0.72 && tick % 4 === 3)) {
+    if (area === reef ? tick % 4 === 2 : tick % 2 === 0 || (intensity > 0.72 && tick % 4 === 3)) {
       const offbeat = tick % 4 === 2
       burst(drums, t, offbeat ? 0.108 : 0.051, offbeat ? 0.096 : 0.052, 8200, 6500)
     }
@@ -287,10 +413,16 @@ function synth(ctx: AudioContext) {
         tone(music, 'triangle', t, chord[i], eighth * 10, 0.046, area ? 0.09 : 0.34, eighth * 5)
       }
     }
-    const phrase = calls[Math.floor(index / 32)]
+    const phrases = scores[area].lead ?? calls
+    const phrase = phrases[Math.floor(index / 32) % phrases.length]
     for (const [start, note, length] of phrase) {
       if (start !== index % 32) continue
       const duration = length * eighth
+      if (area === reef) {
+        chime(beacon, t, note, duration + 0.8, 0.12)
+        tone(beacon, 'triangle', t, note - 12, duration, 0.068, 0.08)
+        continue
+      }
       tone(
         beacon,
         'pulse',
@@ -301,11 +433,16 @@ function synth(ctx: AudioContext) {
         area ? 0.009 : 0.022,
         area ? duration * 0.5 : 0.07,
       )
-      if (area >= 2) tone(beacon, 'triangle', t, note - 12.1, duration, 0.06, 0.01, duration * 0.5)
+      if (area === chamber) {
+        tone(beacon, 'pulse', t, note - 12, duration, 0.072, 0.012, duration * 0.6, note - 13)
+      } else if (area >= 2) {
+        tone(beacon, 'triangle', t, note - 12.1, duration, 0.06, 0.01, duration * 0.5)
+      }
     }
     const voice = scores[area].answer[beat]
     if (voice) {
-      if (area) tone(reflection, 'pulse', t, chord[voice] + 12, eighth * 1.4, 0.062)
+      if (area === reef) chime(reflection, t, chord[voice], eighth * 4, 0.083)
+      else if (area) tone(reflection, 'pulse', t, chord[voice] + 12, eighth * 1.4, 0.062)
       else tone(reflection, 'sine', t, chord[voice] + 12, 0.72, 0.073)
     }
     if (!area && beat === 4) tone(reflection, 'triangle', t, chord[0] + 12, 0.65, 0.084)
@@ -346,6 +483,28 @@ function synth(ctx: AudioContext) {
       })
     }
     switch (sound) {
+      case 'boomerang':
+        tone(left, 'triangle', t, 65, 0.19, 0.11, 0.008, 0.09, 88)
+        tone(right, 'triangle', t + 0.16, 88, 0.23, 0.088, 0.03, 0.07, 57)
+        burst(fx, t, 0.34, 0.1, 3200, 680, 0.14)
+        break
+      case 'burst':
+        burst(fx, t, 0.16, 0.16, 3600, 540)
+        for (const [i, note] of [72, 76, 79].entries()) {
+          tone(fx, 'pulse', t + i * 0.047, note, 0.125, 0.09, 0.002, 0.014, note - 28)
+        }
+        break
+      case 'bell':
+        chime(fx, t, 74, 1.2, 0.14)
+        chime(right, t + 0.105, 81, 1.5, 0.095)
+        break
+      case 'siren':
+        burst(fx, t, 0.55, 0.16, 240, 2600, 0.18)
+        for (const pitch of [50, 57.15]) {
+          tone(fx, 'pulse', t, pitch, 0.42, 0.096, 0.08, 0.22, pitch + 7)
+          tone(fx, 'pulse', t + 0.37, pitch + 7, 0.55, 0.104, 0.035, 0.2, pitch - 4)
+        }
+        break
       case 'impact':
         burst(fx, t, 0.26, 0.25, 1600, 85)
         tone(fx, 'triangle', t, 54, 0.32, 0.24, 0.003, 0.04, 26)

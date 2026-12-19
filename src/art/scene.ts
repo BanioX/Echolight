@@ -1,7 +1,10 @@
 import { type World, type Effect, gateOpen, dashTime, clamp } from '../game'
 import { gallery, drawRoutes } from './vault'
 import { arms, recordings, atHatch, hasHatch, hatchX, recovered } from '../depths'
-import { hero, foe } from './actors'
+import { drawTide } from './tide'
+import { raceSeconds } from '../expedition'
+import { clock } from '../progression'
+import { hero, foe, tideWarning } from './actors'
 import { gate, loot, platform, spikes } from './tiles'
 import atlas from './worlds.webp'
 import { audio } from '../audio'
@@ -76,8 +79,10 @@ export class Scene {
     this.hud.querySelector('strong')!.textContent = g.vault
       ? recordings[g.zone].name
       : g.boss
-        ? bosses[g.zone]
-        : String(g.run.stage + 1).padStart(2, '0') + ' · ' + names[g.run.stage]
+        ? bosses[g.run.stage === 11 ? 3 : g.zone]
+        : g.run.stage >= 9
+          ? 'B' + (g.run.stage - 8) + ' · ' + names[g.run.stage]
+          : String(g.run.stage + 1).padStart(2, '0') + ' · ' + names[g.run.stage]
     this.hud.classList.toggle('boss', g.boss)
   }
   private status() {
@@ -96,13 +101,15 @@ export class Scene {
       'scaleX(' + (boss ? (e ? Math.max(0, e.hp / e.max) : 0) : Math.min(1, p.x / (map.width - 42))) + ')'
     if (this.coins.textContent !== String(r.coins)) this.coins.textContent = String(r.coins)
     const power =
-      chainTime > 0
-        ? '×' + chain + ' ECHO'
-        : this.g.fury > 0
-          ? 'BOOST ' + Math.ceil(this.g.fury)
-          : this.g.shield
-            ? 'SCHILD'
-            : ''
+      r.trial === 'race'
+        ? clock(Math.max(0, Math.ceil(raceSeconds - r.elapsed)))
+        : chainTime > 0
+          ? '×' + chain + ' ECHO'
+          : this.g.fury > 0
+            ? 'BOOST ' + Math.ceil(this.g.fury)
+            : this.g.shield
+              ? 'SCHILD'
+              : ''
     if (this.boost.textContent !== power) this.boost.textContent = power
     const touch = matchMedia('(any-pointer:coarse)').matches
     const gun = arms[r.weapon]
@@ -132,7 +139,11 @@ export class Scene {
         tip = touch ? 'Dash durch Gegner lädt ihn neu' : 'Shift  ·  Dash durch Gegner lädt ihn neu'
       else if (p.x < 1120) tip = touch ? 'Waffenname antippen · Wechsel' : 'Q · Waffe wechseln'
       else if (p.x < 1380) tip = 'Im Sprung ↓ für Sturzschlag'
-    } else if (r.stage % 3 === 1 && p.x < 290) tip = 'Richtung Wand halten · Sprung stößt ab'
+    } else if (r.stage === 9 && p.x < 220)
+      tip = touch ? 'Waffenname antippen · Wechsel' : 'J halten · Q wechselt die Waffe'
+    else if (r.stage === 10 && p.x < 225) tip = 'Prismen · Warte aufs Zielkreuz, dann spring'
+    else if (r.stage === 11 && g.time < 2.5) tip = 'Dash wirft Geschosse zurück'
+    else if (r.stage < 9 && r.stage % 3 === 1 && p.x < 290) tip = 'Richtung Wand halten · Sprung stößt ab'
     else if (enemies.some((e) => e.kind === 'sentry' && Math.abs(p.x - e.x) < 150))
       tip = 'Gegen Schilde · Dash oder Lanze'
     else if (enemies.some((e) => e.kind === 'manta' && Math.abs(p.x - e.x) < 150))
@@ -161,26 +172,30 @@ export class Scene {
     this.shake = Math.max(0, this.shake - delta * 19)
     this.red = Math.max(0, this.red - delta * 1.6)
     const cam = Math.round(g.cam)
-    c.fillStyle = '#100f2b'
-    c.fillRect(0, 0, 480, 270)
-    const shift = cam / Math.max(1, m.width - 480)
-    if (back.naturalWidth) c.drawImage(back, 0, 2 + g.zone * 540, 971, 536, -Math.round(58 * shift), -16, 538, 302)
-    c.fillStyle = g.boss ? '#08042572' : '#07062238'
-    c.fillRect(0, 0, 480, 270)
-    const fog = c.createLinearGradient(0, 95, 0, 270)
-    fog.addColorStop(0, '#08062700')
-    fog.addColorStop(1, '#07051eac')
-    c.fillStyle = fog
-    c.fillRect(0, 95, 480, 175)
-    if (g.vault) gallery(c, g, cam, reduced ? 0 : t)
-    if (!reduced && !g.vault) {
-      c.fillStyle = ['#a2e4ff', '#ffac59', '#f2abff'][g.zone]
-      for (let i = 0; i < 65; i++) {
-        c.globalAlpha = 0.46 + 0.36 * Math.sin(t * 1.8 + i)
-        const x = (i * 79 + 4800 + Math.sin(t + i) * 5 - cam * 0.44) % 480
-        c.fillRect(Math.floor(x), Math.floor(270 - ((i * 47 + t * (4 + (i % 9))) % 270)), i % 4 ? 1 : 2, 1)
+    if (g.run.stage >= 9) drawTide(c, g.run.stage, cam, t, reduced)
+    else {
+      c.fillStyle = '#100f2b'
+      c.fillRect(0, 0, 480, 270)
+      const shift = cam / Math.max(1, m.width - 480)
+      if (back.naturalWidth)
+        c.drawImage(back, 0, 2 + g.zone * 540, 971, 536, -Math.round(58 * shift), -16, 538, 302)
+      c.fillStyle = g.boss ? '#08042572' : '#07062238'
+      c.fillRect(0, 0, 480, 270)
+      const fog = c.createLinearGradient(0, 95, 0, 270)
+      fog.addColorStop(0, '#08062700')
+      fog.addColorStop(1, '#07051eac')
+      c.fillStyle = fog
+      c.fillRect(0, 95, 480, 175)
+      if (g.vault) gallery(c, g, cam, reduced ? 0 : t)
+      if (!reduced && !g.vault) {
+        c.fillStyle = ['#a2e4ff', '#ffac59', '#f2abff'][g.zone]
+        for (let i = 0; i < 65; i++) {
+          c.globalAlpha = 0.46 + 0.36 * Math.sin(t * 1.8 + i)
+          const x = (i * 79 + 4800 + Math.sin(t + i) * 5 - cam * 0.44) % 480
+          c.fillRect(Math.floor(x), Math.floor(270 - ((i * 47 + t * (4 + (i % 9))) % 270)), i % 4 ? 1 : 2, 1)
+        }
+        c.globalAlpha = 1
       }
-      c.globalAlpha = 1
     }
     c.save()
     const jitter = () => (reduced ? 0 : Math.round((Math.random() * 2 - 1) * this.shake))
@@ -193,7 +208,7 @@ export class Scene {
       if (s.x > cam + 30 && s.x < cam + 450 && Math.abs(p.x - s.x) > 44) label(c, s.text, s.x, s.y, mint)
     for (const e of g.enemies) {
       if (e.x < cam - 44 || e.x > cam + 524 || e.hp <= 0) continue
-      if (e.charge > 0) {
+      if (e.charge > 0 && !tideWarning(c, e, g.run.hard)) {
         c.globalAlpha = 0.4 + e.charge * 0.5
         c.strokeStyle = '#ff746f'
         c.setLineDash([3, 4])
@@ -247,9 +262,26 @@ export class Scene {
         c.translate(x, y)
         c.rotate(Math.atan2(s.vy, s.vx))
         c.fillStyle = col
-        c.fillRect(s.gun === 2 ? -19 : -8, -2, s.gun === 2 ? 24 : 12, 4)
-        c.fillStyle = 'white'
-        c.fillRect(-5, -1, 9, 2)
+        if (s.gun === 3) {
+          if (!reduced) c.rotate(t * 18)
+          for (let i = -6; i <= 6; i += 2) {
+            const x = 2 - Math.abs(i)
+            c.fillRect(x - 2, i, 5, 2)
+            c.fillStyle = '#fffbd0'
+            c.fillRect(x + 1, i, 2, 2)
+            c.fillStyle = col
+          }
+        } else if (s.gun === 4) {
+          c.fillRect(-13, -1, 12, 2)
+          c.rotate(Math.PI / 4)
+          c.fillRect(-4, -4, 8, 8)
+          c.fillStyle = 'white'
+          c.fillRect(-2, -2, 4, 4)
+        } else {
+          c.fillRect(s.gun === 2 ? -19 : -8, -2, s.gun === 2 ? 24 : 12, 4)
+          c.fillStyle = 'white'
+          c.fillRect(-5, -1, 9, 2)
+        }
         c.restore()
       }
     }

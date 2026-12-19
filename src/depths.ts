@@ -2,10 +2,52 @@ import type { Terrain } from './terrain'
 import type { World } from './game'
 
 export const arms = [
-  { name: 'Puls', color: '#49ffe1', detail: 'Zielsicher auf mittlere Distanz.' },
-  { name: 'Fächer', color: '#ffb555', detail: 'Fünf Splitter. Aus der Nähe treffen alle.' },
-  { name: 'Lanze', color: '#dc9cff', detail: 'Durchbohrt Reihen und Schilde. Lange Ladezeit.' },
-]
+  {
+    name: 'Puls',
+    color: '#49ffe1',
+    detail: 'Zielsicher auf mittlere Distanz.',
+    sound: 'shot',
+    speed: 400,
+    power: 1,
+    cool: 0.185,
+  },
+  {
+    name: 'Fächer',
+    color: '#ffb555',
+    detail: 'Fünf Splitter. Aus der Nähe treffen alle.',
+    sound: 'scatter',
+    speed: 355,
+    power: 0.94,
+    cool: 0.53,
+  },
+  {
+    name: 'Lanze',
+    color: '#dc9cff',
+    detail: 'Durchbohrt Reihen und Schilde. Lange Ladezeit.',
+    sound: 'lance',
+    speed: 635,
+    power: 3.8,
+    cool: 0.65,
+  },
+  {
+    name: 'Bumerang',
+    color: '#9fdfff',
+    detail: 'Trifft auf dem Hin- und Rückweg. Du lenkst den Rückflug.',
+    sound: 'boomerang',
+    speed: 460,
+    power: 2,
+    cool: 0.56,
+  },
+  {
+    name: 'Splitter',
+    color: '#d6ff62',
+    detail: 'Explodiert beim Treffer oder am Ende der Flugbahn.',
+    sound: 'burst',
+    speed: 390,
+    power: 3.4,
+    cool: 0.66,
+  },
+] as const
 
 export const recordings = [
   {
@@ -35,7 +77,7 @@ export const dispatch = [
 ]
 
 export const fullSignal = 7
-export const hasHatch = (g: World) => !g.vault && g.run.stage % 3 === 0
+export const hasHatch = (g: World) => !g.vault && g.run.stage < 9 && g.run.stage % 3 === 0
 export const hatchX = (g: World) => [1492, 1888, 2066][g.zone]
 export const hatchY = (g: World) => g.map.platforms.find((f) => f.x <= hatchX(g) && f.x + f.w >= hatchX(g))!.y
 export const sealX = (g: World) => g.map.width - 54

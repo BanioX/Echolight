@@ -24,6 +24,19 @@ const colors: Record<string, string> = {
 }
 // Symbols are drawn with a one pixel outline on a 16×16 grid.
 const symbols: Record<string, string[]> = {
+  wave: [
+    '......wwwwc',
+    '....wwcttttc',
+    '...wcttt.wwc',
+    '..wcttb....t',
+    '..cttb',
+    '.wcttbn....c',
+    '.ctttbbn..ct',
+    'wcttbbbbbctt',
+    'ctbbnnbbbttb',
+    'bbnnnbbbbbb',
+    '.nnnnbbnnn',
+  ],
   heart: [
     '.ppp...ppp',
     'pwwup.ppuup',

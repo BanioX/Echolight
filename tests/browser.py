@@ -1,6 +1,7 @@
 """Browser smoke tests for the standalone production file and rendered UI."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 from threading import Thread
@@ -18,7 +19,7 @@ errors = []
 
 
 def capture(name):
-    if os.getenv('CAPTURE'):
+    if os.getenv('CAPTURE') or os.getenv('TIDE') and name in ('Titel','BlackTide','Sturmdeich','Glockenriff','Sirene'):
         shots.mkdir(exist_ok=True)
         page.screenshot(path=shots / (name + '.png'))
 
@@ -31,13 +32,17 @@ def state():
     return page.evaluate('(k)=>JSON.parse(localStorage.getItem(k))', storage)
 
 
-def load(scene):
-    page.evaluate("""([k,w])=>{
-    const s=JSON.parse(localStorage.getItem(k));s.active=w;
+def load(scene, tide=False):
+    page.evaluate("""([k,w,tide])=>{
+    const s=JSON.parse(localStorage.getItem(k));s[tide?'tideActive':'active']=w;
     sessionStorage.setItem("next",JSON.stringify(s))
-    }""", [storage, scene])
+    }""", [storage, scene, tide])
     page.reload()
-    click('play')
+    if tide:
+        click('tide')
+        click('continue-tide')
+    else:
+        click('play')
 
 
 with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=root/'dist')) as server, sync_playwright() as p:
@@ -84,6 +89,85 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
     click('play')
     click('pause')
     assert abs(state()['active']['player']['x']-snap['active']['player']['x'])<25
+    # Play the timed expedition without displacing the paused campaign.
+    click('home')
+    campaign = state()['active']
+    click('tide')
+    page.wait_for_timeout(320)
+    capture('BlackTide')
+    click('trial-race')
+    expect(page.locator('.arm')).to_have_text('Bumerang')
+    expect(page.locator('.boost')).to_have_text(re.compile(r'^(02:00|01:5[0-9])$'))
+    page.keyboard.press('q')
+    expect(page.locator('.arm')).to_have_text('Splitter')
+    page.keyboard.down('j')
+    page.wait_for_timeout(700)
+    capture('Sturmdeich')
+    page.keyboard.up('j')
+    click('pause')
+    click('journal')
+    expect(page.locator('dialog h2')).to_have_text('Black Tide')
+    click('close')
+    click('home')
+    run = state()['tideActive']['run']
+    assert state()['active']==campaign
+    page.reload()
+    click('tide')
+    click('continue-tide')
+    expect(page.locator('.arm')).to_have_text('Splitter')
+    click('pause')
+    assert state()['tideActive']['run']['seed']==run['seed']
+    click('home')
+    click('tide')
+    click('trial-depth')
+    click('close')
+    assert state()['tideAttempts']==1
+    click('trial-depth')
+    click('begin-depth')
+    assert state()['tideAttempts']==2 and state()['tideActive']['run']['trial']=='depth'
+    import copy
+    expire=copy.deepcopy(stages[9])
+    expire['run'].update(trial='race',elapsed=119.95,coins=7)
+    load(expire,True)
+    expect(page.locator('dialog h2')).to_have_text('Zeit abgelaufen')
+    assert state()['money']==7 and not state()['tideActive']
+    click('new')
+    assert state()['money']==7 and state()['tideActive']['run']['trial']=='race'
+    gate=copy.deepcopy(stages[9])
+    gate['end']='clear'
+    load(gate,True)
+    page.locator('dialog [data-act^="mod-"]').first.click()
+    expect(page.locator('.where strong')).to_contain_text('Glockenriff')
+    assert state()['tideActive']['run']['mods'][0]>=12
+    page.wait_for_timeout(620)
+    capture('Glockenriff')
+    load(stages[11],True)
+    expect(page.locator('.where strong')).to_contain_text('SIRENE')
+    page.keyboard.down('j')
+    page.wait_for_timeout(2860)
+    capture('Sirene')
+    page.keyboard.up('j')
+    final_tide=copy.deepcopy(stages[11])
+    final_tide['enemies'][0]['hp']=0.1
+    final_tide['run'].update(weapon=0, elapsed=80)
+    load(final_tide,True)
+    page.keyboard.down('j')
+    expect(page.locator('dialog h2')).to_have_text('Der dritte Schlag')
+    page.keyboard.up('j')
+    finished=state()
+    assert finished['tideWins']==1 and finished['wins']==0 and not finished['tideActive']
+    assert finished['times']['crossing']>80 and finished['money']>=32
+    campaign['run']['tideWon']=True
+    assert finished['active']==campaign and finished['furthest']==1
+    click('home')
+    page.reload()
+    click('play')
+    page.keyboard.press('q')
+    expect(page.locator('.arm')).to_have_text('Fächer')
+    page.keyboard.press('q')
+    expect(page.locator('.arm')).to_have_text('Bumerang')
+    click('pause')
+    print('Black Tide slots, challenges, timeout, modules, victory, unlock and restart passed.')
     click('abandon')
     click('new')
     assert state()['attempts']==2
@@ -178,6 +262,17 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
       sessionStorage.removeItem('next')
     }""")
     page.goto(url)
+    for w,h in [(320,480),(390,844),(568,320),(844,390)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.locator('[data-act=tide]').tap()
+        assert page.locator('dialog').evaluate('(el)=>el.scrollWidth<=el.clientWidth+1'), (w,h)
+        click('close')
+    page.locator('[data-act=tide]').tap()
+    page.locator('[data-act=trial-crossing]').tap()
+    page.locator('.arm').tap()
+    expect(page.locator('.arm')).to_have_text('Splitter')
+    click('pause')
+    click('home')
     page.locator('.big').tap()
     page.wait_for_timeout(600)
     capture('Mobil')
@@ -199,6 +294,29 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
         """)
         assert not bad,(w,h,bad)
     print('Touch controls, 9 sizes passed.')
+    # Serve the PWA on its own scope and physically disconnect the browser context.
+    with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=root/'pwa-dist')) as web:
+        Thread(target=web.serve_forever, daemon=True).start()
+        page = browser.new_page(viewport={'width':390,'height':844},has_touch=True)
+        page.on('pageerror',lambda e: errors.append(str(e)))
+        page.goto(f'http://127.0.0.1:{web.server_port}/')
+        expect(page.locator('#offline')).to_have_text('Offline bereit',timeout=15000)
+        page.wait_for_function('!!navigator.serviceWorker.controller')
+        click('tide')
+        click('trial-depth')
+        click('pause')
+        seed=state()['tideActive']['run']['seed']
+        page.context.set_offline(True)
+        response=page.reload()
+        assert response.from_service_worker
+        click('tide')
+        click('continue-tide')
+        expect(page.locator('.where strong')).to_contain_text('Sturmdeich')
+        click('pause')
+        assert state()['tideActive']['run']['seed']==seed
+        print('PWA offline navigation and expedition resume passed.')
+        page.close()
+        web.shutdown()
     browser.close()
     server.shutdown()
     assert not errors,errors

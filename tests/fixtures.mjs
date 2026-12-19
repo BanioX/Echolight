@@ -15,6 +15,13 @@ try {
     fixtures.push(structuredClone(begin(r)))
     advance(r, offers(r)[0])
   }
+  const tide = createRun(1)
+  tide.stage = 9
+  tide.weapon = 3
+  for (let i = 9; i <= 11; i++) {
+    fixtures.push(structuredClone(begin(tide)))
+    advance(tide, offers(tide)[0])
+  }
   process.stdout.write(JSON.stringify(fixtures))
 } finally {
   await server.close()
