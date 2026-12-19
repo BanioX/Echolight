@@ -1,28 +1,38 @@
-# Echolight · Black Tide
+# Echolight · Low Signal
 
-Am Mondkai hat seit elf Jahren keine Fähre mehr angelegt. Heute Nacht klopft es in den Rohren. Drei kurze Schläge. Ein langer. Wartungsroboter LUX kennt dieses Zeichen.
+LUX kehrt zum Mondkai zurück, als ein altes Klopfzeichen aus den Rohren dringt. Iva ist im Maschinenraum eingeschlossen. Der Hüter hält die dritte Glocke und den Notaufzug fest.
 
-![Das Leuchtfeuer am Kühlmeer](docs/img/Titel.png)
+![Echolight Low Signal am Mondkai](docs/img/LowSignal-Titel.png)
 
-**Version 2.2** ergänzt den Action-Plattformer um eine Expedition mit eigenem Spielstand. Wähle im Hauptmenü **Black Tide**. Im Glockenriff schlägt eine versunkene Glocke nur zweimal. Ein Boot treibt auf die Felsen zu. Hol mit LUX den dritten Schlag zurück.
+**Version 3.0 · Low Signal** ist ein ruhiges Story-Metroidvania am nächtlichen Meer. Erkunde acht verbundene Räume, lerne neue Bewegungen schrittweise und kehre mit ihnen an bekannte Orte zurück. LUX’ Puls zielt automatisch. Waffen schaltest du im Verlauf frei und wechselst sie selbst. Es gibt keine Auswahlrunde nach einem Tor und keinen Shop. Eine optionale Echo-Prüfung belohnt den Sieg über einen Elite-Hüter mit Schutz. Nach dem Finale kannst du die Räume weiter erkunden.
 
-Die Kampagne **The Drowned Choir** ist weiterhin über **Kampagne** oder **Fortsetzen** erreichbar. Neun Hauptabschnitte führen durch Hafen, Schmelze und Turm. Drei optionale Kammern erzählen, wer den Leuchtturm abgeschaltet hat. Das Funkbuch behält gefundene Signale über mehrere Läufe. Mit allen drei Signalen hast du im Finale eine Wahl.
+![Erste Bewegung und Tutorial](docs/img/LowSignal-Tutorial.png)
 
-## Spielen
-
-Mit Node.js 22.12 oder neuer und npm im Projektverzeichnis ausführen.
+Spiele direkt unter [echolight.hyseni-alban.workers.dev](https://echolight.hyseni-alban.workers.dev/) oder lokal mit Node.js 22.12 oder neuer.
 
 ```sh
 npm ci
-npm run build
-npm run preview
+npm run dev
 ```
 
-Öffne die von Vite angezeigte Adresse. Die Datei `dist/index.html` enthält das gesamte Spiel inklusive Grafiken und synthetisierter Musik. Ein Desktop-Browser mit freigegebenen lokalen Skripten kann sie direkt öffnen.
+Öffne die von Vite angezeigte Adresse. Für ein eigenständiges Paket nutze `npm run build`. Die Datei `dist/index.html` enthält Spiel, Grafik und synthetisierte Musik. Für iPhone installierst du das HTTPS-Paket mit `npm run build:pwa` aus `pwa-dist/`. Öffne die Seite in Safari, füge sie über „Teilen“ zum Home-Bildschirm hinzu und warte beim ersten Start online, bis „Offline bereit“ erscheint.
 
-- **Flut** ist die reguläre Kampagne. Tippe im Hauptmenü auf **Flut**, um vor einem neuen Lauf auf **Sturm** zu wechseln. Mehr Gegner, 35 % zusätzliche Gegnerenergie, schnellere Salven und zusätzliche Bossangriffe. Die Einstellung ändert einen laufenden Spielstand erst beim Neustart.
-- **iPhone** · Erzeuge mit `npm run build:pwa` die Dateien unter `pwa-dist/` und stelle den Inhalt über HTTPS bereit. In Safari über „Teilen“ zum Home-Bildschirm hinzufügen. Beim ersten Start online bleiben, bis „Offline bereit“ erscheint. Querformat empfohlen.
-- **Windows auf Qualcomm Snapdragon** · [Desktop-Build und Installation](desktop/README.md).
+- **Sprache** Wechsle zwischen Deutsch und Englisch über DE/EN im Hauptmenü. Geschichte, Hinweise und Bedienung folgen der gewählten Sprache.
+- **Mobil** Querformat empfohlen. Berühre die linke Spielfläche, um den Bewegungsstick einzublenden. Angriff, Sprung und Dash liegen rechts.
+- **Tastatur** A/D oder Pfeile zum Laufen, Leertaste/W/↑ zum Springen, J/C zum Angreifen, Q/E zum Waffenwechsel, Umschalt/K/X für Dash und Esc/P für Pause.
+- **Gamepad** Stick oder Steuerkreuz zum Laufen, A zum Springen, X zum Angriff, B für Dash und Y zum Waffenwechsel.
+- **Fähigkeiten** Am Turmfuß erwacht der Puls. In den Pumpen findest du den Luftsprung. Der obere Gang gibt den Dash frei. Die Galerie birgt den Wirbel. Ein Dash-Siegel führt zu einem geheimen Raum mit dem Sucher.
+- **Hilfe** Kurze Hinweise erscheinen beim ersten Besuch eines Raums. Der Puls zielt automatisch.
+- **Diagnose und FPS** Öffne die Einstellungen und aktiviere Debug-Konsole oder FPS-Anzeige. In der Diagnosekonsole zeigt `help` die Befehle `status`, `position`, `actors`, `room`, `fps` und `clear`. Die Abfragen lesen lokale Spielwerte.
+- **Spielstände** Low Signal, Kampagne und Black Tide haben getrennte Fortsetzungen. Ein neuer Lauf überschreibt nur den Spielstand des gewählten Modus.
+
+![Glockengalerie und Hüter](docs/img/LowSignal-Galerie.png)
+
+## Archiv · Version 2.2
+
+Die Kampagne **The Drowned Choir** und **Black Tide** bleiben im Archiv verfügbar. Die Kampagne führt durch neun Hauptabschnitte; drei optionale Kammern erzählen, wer den Leuchtturm abgeschaltet hat. Mit allen drei Signalen ändert sich das Finale.
+
+Öffne im Hauptmenü **Archiv**, um Kampagne oder Black Tide fortzusetzen. Die alten Modi bleiben deutschsprachig und behalten ihre eigenen Spielstände.
 
 | Aktion | Tastatur | Gamepad im Lauf | Touch |
 |---|---|---|---|
@@ -34,7 +44,7 @@ npm run preview
 | Durch Plattform, Luke oder Sturzschlag | S oder ↓ | Unten | Pfeil nach unten |
 | Pause | Esc oder P | Start | Pause |
 
-### Erste Schritte
+### Erste Schritte im Archiv
 
 Halte die Richtung zur massiven Wand, um hochzuklettern. Drücke Sprung, um dich abzustoßen. In der Luft löst ↓ einen Sturzschlag aus. Der Aufprall trifft Gegner in der Nähe, lädt den Dash und bricht Bodensiegel auf. Durch schwebende Plattformen kannst du im Stand mit ↓ absteigen.
 
@@ -76,7 +86,7 @@ An jedem Tor ist ein Expeditionsmodul unter den drei Angeboten. **Tiefenstern** 
 
 [Übergabe](docs/HANDOFF.md) · [Prompt für eine neue Sitzung](docs/NEUE-SITZUNG.md) · [Zusammenarbeit](AGENTS.md)
 
-Nach `npm ci` führt **`npm run harness`** Build, Vitest, Offline-Simulation und Browser-Tests in einem Schritt aus. Die Browser-Tests verwenden die Ausgaben von `npm run build:pwa`. Für einzelne Schritte gelten die folgenden Befehle.
+Nach `npm ci` führt **`npm run harness`** Build, Vitest, Offline-Simulation und Browser-Tests in einem Schritt aus. Die Browser-Tests verwenden die Ausgaben von `npm run build:pwa`. Für die Low-Signal-Aufnahmen starte `LOW=1 npm run check:ui`.
 
 ```sh
 npm run dev
@@ -84,11 +94,13 @@ npm test
 npm run build:pwa
 npm run check:offline
 npm run check:ui
+LOW=1 npm run check:ui
+npm run check:https -- https://example.org/
 ```
 
 Mit `npm run balance` vergleichst du 160 automatisierte Läufe. Die Tabelle zeigt Siege, Bestzeiten und Niederlagen je Abschnitt. Mit `npm run balance -- 5` reduzierst du den Test auf fünf Karten je Kombination. Die Ergebnisse beschreiben die feste Strategie des Testspielers.
 
-Der UI-Test braucht Python 3, Playwright für Python und Chromium im Suchpfad oder als Umgebungsvariable `CHROMIUM`. Installiere die Python-Bindings bei Bedarf mit `python -m pip install playwright`. Mit `TIDE=1` werden nur Titel und Black Tide aufgenommen. Mit `CAPTURE=1` werden die Aufnahmen in `docs/img` aktualisiert. Der Offline-Test prüft den Service Worker in einer simulierten Cache-Umgebung. Der Browsertest startet die PWA anschließend mit deaktiviertem Netzwerk erneut und setzt die Expedition fort.
+Der UI-Test braucht Python 3, Playwright für Python und Chromium im Suchpfad oder als Umgebungsvariable `CHROMIUM`. Installiere die Python-Bindings bei Bedarf mit `python -m pip install playwright`. Mit `TIDE=1` werden nur Titel und Black Tide aufgenommen. Mit `LOW=1` werden Szenen von Low Signal aufgenommen. Mit `CAPTURE=1` werden die Aufnahmen in `docs/img` aktualisiert. Die Low-Signal-Bilder heißen `LowSignal-Titel.png`, `LowSignal-Tutorial.png`, `LowSignal-Karte.png`, `LowSignal-Galerie.png`, `LowSignal-Kloeppel.png`, `LowSignal-Mobil.png` und `LowSignal-Touch.png`. Der Offline-Test prüft den Service Worker in einer simulierten Cache-Umgebung. Der Browsertest startet die PWA anschließend mit deaktiviertem Netzwerk erneut und setzt die Expedition fort.
 
 - `src/game.ts` berechnet Physik und Kämpfe mit 120 Schritten pro Sekunde. `src/terrain.ts` und `src/depths.ts` definieren Wege, Kammern, Waffenbeschreibungen und Funksprüche.
 - `src/progression.ts` verwaltet Upgrades. `src/store.ts` liest auch laufende Spielstände aus Version 2.0. Jeder Browser und die Desktop-Version speichern getrennt unter `echolight.arcade.v2`. Ein alter Lauf behält seine aktuelle Karte bis zum nächsten Tor.

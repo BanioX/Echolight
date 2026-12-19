@@ -1,51 +1,43 @@
-# Echolight 2.2 · Black Tide
+# Echolight 3.0 · Low Signal
 
-[GitHub](https://github.com/BanioX/Echolight) · [Spielstand des Codes](https://github.com/BanioX/Echolight/commit/66d70d669b263fd0adb59e9d9c76eea112691b58) · [Startprompt](NEUE-SITZUNG.md) · [Screenshots](img)
+[Cloudflare-PWA spielen](https://echolight.hyseni-alban.workers.dev/) · [Repository](https://github.com/BanioX/Echolight) · [Neue Sitzung](NEUE-SITZUNG.md) · [Archiv der Übergabe 2.2](BLACK-TIDE-2.2.md)
 
-## In einer frischen Sitzung
+## Wer die nächste Runde leitet
 
-1. Aktuellstes `main` verwenden. Basis von 2.2 ist `6a846ca` (The Drowned Choir). Der Spielcode von 2.2 liegt in `66d70d6`. Folgecommits enthalten die Übergabe und den Balancetest. Vorhandene ungesicherte Änderungen beachten.
-2. [AGENTS.md](../AGENTS.md) beschreibt die Rollen. Ein kurzer Auftrag mit Schnittstelle und Testziel genügt pro Agent. Für 2.2 haben sechs Agenten an Strecken, Gegnern, Waffen, Gegenständen, Kulissen und Musik gearbeitet. Die Leitung hat Spielmodi, Menü, HUD, Spielstände, Integration und Endtests übernommen.
-3. Node 24, npm, Python 3 mit Playwright und Chromium bereitstellen. Bei abweichendem Browserpfad `CHROMIUM` setzen. Aus dem Projektordner starten.
+Der Projektinhaber wünscht **GPT-6.3 Astra mit Ultra ausschließlich für die Orchestrierung**. Das ist die gewünschte Konfiguration für eine neue Sitzung. Prüfe die verfügbaren Modelle und benenne Abweichungen. Für die Entwicklung von Low Signal kamen GPT-6 Luna und GPT-6.2 Sol zum Einsatz. Die Leitung entwickelt die kreative Richtung, vereinbart die Schnittstellen, prüft die Ergebnisse zusammen und gibt die Veröffentlichung frei. Die sechs kostengünstigen Spezialisten schreiben den Code und beheben die bei der Abnahme gefundenen Fehler.
 
-```sh
-npm ci
-npm run harness
-npm run dev
-```
+Vor der ersten Änderung an einem Spielsystem legt die Leitung für jedes Teammitglied Dateien, Schnittstellen und ein beobachtbares Testziel fest. [AGENTS.md](../AGENTS.md) enthält die Zuständigkeiten. Leveldesign, Menüführung und Spielmechanik liegen in getrennten Händen. Die drei weiteren Rollen sind Gegner und Grafik, mobile Bedienung und Diagnose sowie Tests und PWA. Nur die Leitung committet und veröffentlicht. Halte die gemeinsame Arbeitskopie frei von Zugangsdaten, privaten Hosting-Metadaten und echten Spielständen. Siliziumnacht bleibt unberührt.
 
-Der Harness bricht beim ersten Fehler ab. Nach einer Korrektur lässt sich der betroffene Teil zuerst einzeln starten. `npm run check:ui` braucht die Builds aus `npm run build:pwa`. Für frische Screenshots der Erweiterung `TIDE=1 npm run check:ui` verwenden. Die Dateien landen in `docs/img`.
+## Was das Spiel ausmacht
 
-## Was spielbar ist
+Black Tide 2.2 auf Basis von `e15b191` ist die Referenz für Pixelart, Figur, Licht, Klang und Bewegung. Der Einstieg von Low Signal hat eine eigene Dramaturgie. LUX hört Ivas Ruf am Kai. Auf sicherem Boden reichen Laufen und ein Sprung. Erst im Turm bekommt der Spieler den Puls. Jede spätere Fähigkeit öffnet eine Stelle, die der Spieler bereits gesehen haben kann. Der Hüter an der dritten Glocke gehört zur Geschichte des Notaufzugs. Er tritt erst am Ende auf. Das Spiel erklärt die Sturmsperre vor dem Kampf.
 
-**Kampagne** hat neun Abschnitte, drei optionale Kammern und zwei Enden. **Black Tide** startet im Hauptmenü ohne Freischaltbedingung. LUX muss die verstummte dritte Glocke befreien, um ein Boot vom Riff wegzulenken. Sturmdeich führt Doppelsalven ein, Glockenriff kombiniert Klettern und Kreuzfeuer, SIRENE in der Flutkammer prüft Ausweichen und Rückwürfe. Die genauen Werte stehen in [README](../README.md).
+Für weitere Kapitel gilt der Rhythmus **beobachten, gefahrlos üben, kombinieren, wiedererkennen**. Erzähle mit kurzen Funksprüchen und der Umgebung. Eine neue Mechanik braucht einen Verwendungszweck in der Welt und einen verständlichen Hinweis im Spiel. Kein Hangar, kein Shop, keine zufällige Auswahl von Upgrades in der Geschichte. Die alten Systeme bleiben im deutschsprachigen Archiv erreichbar.
 
-- Ein Lauf pro Spielmodus kann pausiert werden. Die drei Black-Tide-Prüfungen teilen sich einen Expeditionsplatz. Die Wahl von Flut oder Sturm gilt für neu gestartete Läufe. Die Werkstatt gilt für beide Modi. Der erste Expeditionssieg schaltet Bumerang und Splitter auch in der laufenden Kampagne frei.
-- `src/expedition.ts` enthält Texte, Zeitlimit, Prüfungen und Siegbonus. `src/main.ts` verwaltet Menüs, Übergänge, Schlusswahl und die einmalige Gutschrift in `bankRun`. `src/store.ts` liest alte Spielstände mit dem Schlüssel `echolight.arcade.v2`. `active`, `surface` und `detour` gehören zur Kampagne. `tideActive`, `tideWins`, `tideBest`, `tideAttempts` und `times` gehören zur Expedition.
-- `src/game.ts` enthält Simulation, Kollisionen und Kampf. `src/progression.ts` steuert Angebote und Fortschritt. Waffen-IDs 3 und 4 stehen in `src/depths.ts`, Module 12 bis 14 in `src/tideMods.ts` und `src/progression.ts`. Die ursprünglichen Modulangebote sind bei gleichem Seed unverändert.
-- `src/tideTerrain.ts` baut Karten 9 bis 11. `src/tideEnemies.ts` definiert die Schussbahnen für Simulation und Warnlinien gemeinsam. `src/art/tide.ts` zeichnet die Kulissen. `src/art/scene.ts` kombiniert Hintergrund, Figuren, HUD und Effekte. Musikgebiete 5, 6 und 7 liegen in `src/audio.ts`.
-- Für weitere Gebiete zuerst die Bereichsprüfungen in `isTide`, `isLast`, `begin`, `advance`, `read`, `chart` und der Audioauswahl prüfen. Aktuell gelten Stufen ab 9 als Expedition. Die Kampagne endet bei 8, die Expedition bei 11. Für eine verzweigte Welt bieten sich stabile Raum-IDs mit expliziten Ausgängen an.
+## Weg durch den Code
 
-## Abnahme und Auslieferung
+| Bereich | Einstieg | Beim Ändern beachten |
+|---|---|---|
+| Welt | `src/lowWorld.ts` | IDs 12–19, Türen mit Bodenhöhe, Gegenrichtung und Fähigkeit, Texte in DE und EN |
+| Spielfluss | `src/low.ts`, `src/game.ts` | 120 Hz, feste Seeds, Wiederkehr, einmalige Funde und Wiedereinstieg nach Tod |
+| Kampf | `src/lowArms.ts`, `src/lowEnemies.ts`, `src/art/` | Warnung und Treffer müssen denselben Ursprung und dieselbe Flugbahn haben |
+| Bedienung | `src/main.ts`, `src/input.ts`, `src/controls.css` | Tutorial, aktive Finger, Tastatur, Gamepad, Sprachwechsel in Pause |
+| Messung | `src/diagnostics.ts` | FPS und Konsole sind optional. Nur lokale, lesende Diagnose ohne Codeausführung |
+| Spielstände | `src/store.ts`, `src/progression.ts` | Schlüssel `echolight.arcade.v2` beibehalten. IDs anhängen, alte Karten und alte Zahlen erhalten |
 
-- Der Harness für 2.2 bestand mit 74 Vitest-Fällen in acht Dateien. `tests/game.test.ts` und `tests/tideTerrain.test.ts` enthalten komplette Läufe mit normalen Eingaben für Kampagne und Springflut (Seed 1). Der Bot benutzt in der Expedition überwiegend die Lanze und wechselt für den Boss zum Puls. Ein Sieg in jeder Kombination aus Prüfung, Seed und Sturm ist damit nicht nachgewiesen.
-- `tests/browser.py` prüft mit Chromium unter anderem getrennte Speicherplätze, Wechsel und Abbruch einer Prüfung, Zeitablauf, Freischaltungen, beide Kampagnenenden und Touch-Steuerung in neun Größen. Einzelne Szenen verwenden vorbereitete Zustände aus `tests/fixtures.mjs`. PWA-Neustart und Fortsetzen mit offline geschaltetem Browser sowie die Cache-Simulation sind bestanden.
-- `dist/index.html` ist die eigenständige Datei. `pwa-dist/` enthält das HTTPS-Paket. Die bestehende private Echolight-Site wurde auf 2.2 aktualisiert. GitHub und das separate Hosting haben unterschiedliche Git-Historien. Ein GitHub-Push allein aktualisiert die PWA nicht. In der nächsten Sitzung die bestehende Site anhand des Namens und der Besitzrechte ermitteln, dieselbe Adresse und Sichtbarkeit behalten. Keine Zugangsdaten oder privaten Projektmetadaten im öffentlichen Repo hinterlegen.
-- [Windows ARM64](../desktop/README.md) hat einen separaten Build. Beim Entpacken des 2.2-Setups wurden 73 Nutzdateien, ARM64-Kennung, Löschliste und Spielarchiv geprüft. Die gepackte App wurde in Linux-Electron zweimal mit demselben Testprofil gestartet. Das ersetzt weder einen Test von Installation und Deinstallation unter Windows auf Snapdragon noch einen iPhone-Safari-Test. Die Browserprüfungen messen keine subjektive Schwierigkeit.
+Die Geschichte nutzt `lowActive`. Kampagne und Kammern nutzen `active`, `surface` und `detour`. Black Tide nutzt `tideActive`. Ein neues Spiel darf nur den gewählten Platz nach Bestätigung ersetzen. Der Browser trennt Daten nach Ursprung und Profil. Ein Wechsel zwischen der privaten PWA und dem Cloudflare-Worker übernimmt deshalb keine lokalen Spielstände.
 
-## Schwierigkeit reproduzieren
+## Harness für die laufende Weiterentwicklung
 
-`npm run balance` spielt die Seeds 1 bis 20 mit identischer Eingabestrategie in acht Konfigurationen. Die Modulwahl bevorzugt Heilung und Schutz. Version 2.2 ergab folgende Siege.
+1. **Eine Beobachtung pro Iteration festhalten.** Beispiel für den nächsten Spieltest ist der Rückweg vom Pumpwerk. Finden neue Spieler die erhöhte Tür ohne Hilfe? Notiere anonym Raum, Eingabegerät, Seed, erste Fehlaktion und Zeit bis zum Erkennen. Keine Telemetrie hochladen.
+2. **Den Ablauf reproduzieren.** Schreibe einen kleinen fehlschlagenden Test mit festen Eingaben. Prüfe auch den Gegenfall vor dem Fund der Fähigkeit. Zeichne bei einem Steuerungsproblem zusätzlich den tatsächlichen Touch-Ablauf im Browsertest nach.
+3. **Eine gezielte Änderung testen.** Das zuständige Teammitglied ändert die betroffene Mechanik oder den Hinweis. Erst gezielt mit `npm test -- tests/low.test.ts` prüfen, dann die Route inklusive Rückweg, Tod und Reload erneut durchspielen. Alte Seeds dienen als Vergleich.
+4. **Gemeinsam abnehmen.** Node 24, Python 3 mit Playwright und Chromium verwenden. Nach `npm ci` müssen `npm run harness`, `npm run check:worker` und `git diff --check` durchlaufen. Bei Bedarf `CHROMIUM` setzen. Screenshots im Hoch- und Querformat prüfen. Joystick, zweiter Finger, Pause und Wechsel in den Hintergrund dürfen keine Aktion festhalten. Der Joystick verschwindet beim Loslassen.
+5. **Veröffentlichen und nachmessen.** Geprüften Commit nach `main` pushen. Cloudflare baut mit `npm run build` und veröffentlicht mit `npx wrangler deploy`. Die Worker-Konfiguration liefert `pwa-dist/` aus. `dist/index.html` ist die eigenständige Desktop-Datei. Prüfe auf der Produktionsadresse Version, Manifest, JavaScript, Icons und bestätigten Offline-Start. Der öffentliche Worker und die bestehende private Echolight-Site sind getrennte Ziele mit eigener Historie. Bei der privaten Site nur das geprüfte PWA-Paket aktualisieren und Adresse sowie Zugriffsrechte bewahren.
+6. **Den Befund zurück ins Projekt schreiben.** Aufnahme, Test, Commit und nächste konkrete offene Designfrage in der Übergabe verlinken. Wiederhole den Zyklus bei jeder Erweiterung. Der Harness prüft den Build. Über Schwierigkeit, Story und Veröffentlichung entscheidet die Leitung anhand der Tests und des Spielgefühls.
 
-| Modus | Werkstatt | Springflut | Tiefendruck |
-|---|---|---|---|
-| Flut | 0/0/0 | 20 | 0 |
-| Flut | 3/3/3 | 20 | 12 |
-| Sturm | 0/0/0 | 0 | 0 |
-| Sturm | 3/3/3 | 1 | 0 |
+Der historische Befehl `npm run balance` misst die Expeditionsstrategie von Black Tide. Diese Siege sind kein Maß für die Verständlichkeit von Low Signal.
 
-Der Pilot nutzt den Dash erst beim Boss. Seine Niederlagen am Deich liefern einen Vergleichswert für diesen Spielstil. Insbesondere für Sturm mit Tiefendruck fehlt ein erfolgreicher Referenzlauf. Probiere vor einer Änderung der Gegnerwerte eine zweite Strategie mit Rückwürfen auf den Strecken.
+## Veröffentlichung über mehrere Plattformen
 
-## Vorschlag für den nächsten Sprint
-
-Ein verzweigtes Gebiet mit einer neuen Bewegungsfähigkeit, einer wiedererkennbaren Rückroute und einem Geheimraum. Vor dem Ausbau einen kleinen Test mit Rückweg, Speichern mitten im Gebiet und Wechsel in die Kampagne schreiben. Für die Schwierigkeit zuerst beobachten, wo echte Spieler in Tiefendruck Herzen verlieren. Der [Prompt](NEUE-SITZUNG.md) ist ein Vorschlag für den nächsten Auftrag.
+Die [Roadmap](PLATTFORMEN.md) beschreibt die nächsten Ausbaustufen für Spielgefühl, Handy, itch.io, Steam, Apps und übertragbare Spielstände. Bevorzuge kleine, geprüfte Commits auf main. Teste nach jedem veröffentlichten Paket die Produktionsadresse mit `npm run check:https -- https://echolight.hyseni-alban.workers.dev/`. Neue Bilder entstehen mit `LOW=1 npm run check:ui`.
