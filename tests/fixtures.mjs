@@ -9,6 +9,8 @@ const server = await createServer({
 try {
   const { begin } = await server.ssrLoadModule('/src/game.ts')
   const { createRun, advance, offers } = await server.ssrLoadModule('/src/progression.ts')
+  const { startLow } = await server.ssrLoadModule('/src/low.ts')
+  const { doors } = await server.ssrLoadModule('/src/lowWorld.ts')
   const r = createRun(1)
   const fixtures = []
   for (let i = 0; i < 9; i++) {
@@ -22,7 +24,52 @@ try {
     fixtures.push(structuredClone(begin(tide)))
     advance(tide, offers(tide)[0])
   }
-  process.stdout.write(JSON.stringify(fixtures))
+  function lowStage(stage, visited) {
+    const { run } = startLow(1)
+    run.stage = stage
+    run.visited = visited
+    return begin(run)
+  }
+
+  function place(world, x, y) {
+    world.player.x = x
+    world.player.y = y
+    world.player.ground = world.map.platforms.findIndex((floor) => x >= floor.x && x <= floor.x + floor.w && y === floor.y)
+    world.cam = Math.max(0, Math.min(world.map.width - 480, x - 171))
+    return world
+  }
+
+  const prologue = startLow(1)
+  const tower = doors(12).find(({ to }) => to === 13)
+  place(prologue, tower.x, tower.y)
+
+  const death = lowStage(14, [12, 13, 14])
+  death.run.hp = 1
+  place(death, death.player.x, 281)
+
+  const trial = lowStage(18, [12, 13, 14, 15, 16, 18])
+  const guardian = trial.enemies.find(({ elite }) => elite)
+  const trialX = guardian.x + 42
+  const trialY = Math.min(...trial.map.platforms
+    .filter(({ x, w, y }) => x <= trialX && x + w >= trialX && y > guardian.y)
+    .map(({ y }) => y))
+  place(trial, trialX, trialY)
+  guardian.hp = 0.1
+  const trialExit = doors(18).find(({ to }) => to === 16)
+
+  const boss = lowStage(19, [12, 13, 14, 15, 16, 19])
+  const bossWin = structuredClone(boss)
+  bossWin.enemies.find(({ boss }) => boss).hp = 0.1
+
+  const gallery = lowStage(16, [12, 13, 14, 15, 16])
+  gallery.run.weapon = 5
+  const platform = gallery.map.platforms.find(({ x, y }) => x > 200 && y < 150)
+  place(gallery, platform.x + 15, platform.y)
+
+  process.stdout.write(JSON.stringify({
+    stages: fixtures,
+    low: { prologue, death, trial, trialExit, boss, bossWin, gallery },
+  }))
 } finally {
   await server.close()
 }
