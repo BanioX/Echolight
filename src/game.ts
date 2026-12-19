@@ -129,7 +129,7 @@ export function begin(run: Run, vault = false) {
     enemies,
     shots: [] as Shot[],
     tool: undefined as ToolEffect | undefined,
-    pulledPickup: undefined as Pickup | undefined,
+    pulledPickup: undefined as number | Pickup | undefined,
     time: 0,
     cam: 0,
     events: [] as Effect[],
@@ -301,7 +301,7 @@ function punch(g: World) {
 function useLasso(g: World) {
   const p = g.player
   const target = lassoTarget(g)
-  g.pulledPickup = target
+  g.pulledPickup = target?.id ?? target
   g.tool = { kind: 'lasso', x: target?.x ?? p.x + p.face * lasso.range, y: target?.y ?? p.y - 12, life: lasso.duration }
   p.cool = lasso.cool
   p.fired = 0.12
@@ -568,12 +568,13 @@ function collect(g: World) {
   const p = g.player,
     r = g.run
   g.map.pickups = g.map.pickups.filter((o) => {
+    const pulled = g.pulledPickup === (o.id ?? o)
     if (!canCollect(g, o)) {
-      if (g.pulledPickup === o) g.pulledPickup = undefined
+      if (pulled) g.pulledPickup = undefined
       return true
     }
     let d = dist(o.x - p.x, o.y - p.y + 12)
-    if (g.pulledPickup === o && g.tool?.kind === 'lasso') {
+    if (pulled && g.tool?.kind === 'lasso') {
       if (d > 0) {
         const fraction = Math.min(1, lasso.speed * dt / d)
         o.x += (p.x - o.x) * fraction
@@ -626,7 +627,7 @@ function collect(g: World) {
           emit(g, 'gold', o.x, o.y)
         }
         if (r.low && o.id !== undefined) lowRoom(r).collected.push(o.id)
-        if (g.pulledPickup === o) g.pulledPickup = undefined
+        if (pulled) g.pulledPickup = undefined
         return false
       }
     }

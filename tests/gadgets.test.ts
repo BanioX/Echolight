@@ -49,6 +49,21 @@ it('pulls the nearest available pickup in range, preserves air and collects only
   expect(g.tool).toBeUndefined()
 })
 
+it('continues pulling a room pickup after reloading mid-pull', () => {
+  const g = room(14, 7)
+  g.enemies = []
+  const { x, y } = g.player
+  g.map.pickups = [{ x: x + 140, y: y - 12, id: 0, kind: 'gem' }]
+  tick(g, fire)
+  expect(g.pulledPickup).toBe(0)
+  expect(lowRoom(g.run).collected).toEqual([])
+  const loaded: World = JSON.parse(JSON.stringify(g))
+  settle(loaded)
+  expect(loaded.map.pickups).toEqual([])
+  expect(lowRoom(loaded.run).collected).toEqual([0])
+  expect(loaded.run.score).toBe(100)
+})
+
 it('whips several targets, stuns normal foes and clears only hostile shots in its sweep', () => {
   const g = room(19, 8)
   g.player.x = 210
