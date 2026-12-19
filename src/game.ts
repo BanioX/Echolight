@@ -6,9 +6,9 @@ import { isTide, raceSeconds } from './expedition'
 import { tideDive, tideHurt, tideParry, tideShield } from './tideMods'
 import { terrain } from './terrain'
 import type { Run } from './progression'
-import { doorAt, isLow, lowAbilities, lowDoorOpen, lowRoom } from './low'
+import { allowedLowWeapons, doorAt, isLow, lowAbilities, lowDoorOpen, lowRoom } from './low'
 import { doors, lowTerrain } from './lowWorld'
-import { steerSeeker } from './lowArms'
+import { canCollect, inWhipSweep, lasso, lassoTarget, steerSeeker, whip, type Pickup, type ToolEffect } from './lowArms'
 import { lowEnemyPosition, lowEnemyProfile, lowSalvo } from './lowEnemies'
 
 export const dt = 1 / 120
@@ -49,6 +49,7 @@ export type Enemy = Point & {
   charge: number
   phase: number
   touch: number
+  stun?: number
   tx: number
   ty: number
   vx: number
@@ -127,6 +128,8 @@ export function begin(run: Run, vault = false) {
     zone,
     enemies,
     shots: [] as Shot[],
+    tool: undefined as ToolEffect | undefined,
+    pulledPickup: undefined as Pickup | undefined,
     time: 0,
     cam: 0,
     events: [] as Effect[],
@@ -295,6 +298,38 @@ function punch(g: World) {
   damage(g, target, 4 * force(g))
   return true
 }
+function useLasso(g: World) {
+  const p = g.player
+  const target = lassoTarget(g)
+  g.pulledPickup = target
+  g.tool = { kind: 'lasso', x: target?.x ?? p.x + p.face * lasso.range, y: target?.y ?? p.y - 12, life: lasso.duration }
+  p.cool = lasso.cool
+  p.fired = 0.12
+  emit(g, lasso.sound, p.x, p.y - 12)
+}
+function useWhip(g: World) {
+  const p = g.player
+  const origin = { x: p.x, y: p.y - 12 }
+  g.tool = { kind: 'whip', x: p.x + p.face * whip.range, y: origin.y, life: whip.duration }
+  p.cool = whip.cool
+  p.fired = 0.12
+  emit(g, whip.sound, origin.x, origin.y)
+  g.shots = g.shots.filter((s) => {
+    if (!s.hostile || !inWhipSweep(origin, p.face, s)) return true
+    emit(g, 'spark', origin.x, origin.y, s.x, s.y)
+    return false
+  })
+  for (const e of g.enemies) {
+    if (e.hp <= 0 || !inWhipSweep(origin, p.face, e, e.boss ? 18 : 0)) continue
+    if (!e.boss) {
+      e.stun = whip.stun
+      e.charge = 0
+      e.cool = Math.max(e.cool, 0.85)
+    }
+    emit(g, 'spark', origin.x, origin.y, e.x, e.y)
+    damage(g, e, whip.power * force(g))
+  }
+}
 function bounce(g: World, oldY: number, extraJumps: number) {
   const p = g.player
   let crown = p.y
@@ -320,11 +355,9 @@ function bounce(g: World, oldY: number, extraJumps: number) {
 }
 export function changeWeapon(g: World) {
   const r = g.run
-  const available = [0]
-  if (r.low) {
-    const { whorl, seeker } = lowAbilities(r)
-    if (whorl) available.push(5)
-    if (seeker) available.push(6)
+  const low = isLow(r)
+  const available = low ? allowedLowWeapons(r) : [0]
+  if (low) {
     if (available.length === 1) return
   } else {
     available.push(1)
@@ -429,7 +462,11 @@ function movement(g: World, k: Input) {
     p.vy = p.diving ? 490 : Math.min(385, p.vy + 860 * dt)
     if (k.fire && p.cool <= 0) {
       if (!low) shoot(g)
-      else if (low.pulse && !punch(g)) shoot(g)
+      else if (g.run.weapon === 7) {
+        if (low.lasso) useLasso(g)
+      } else if (g.run.weapon === 8) {
+        if (low.whip) useWhip(g)
+      } else if (low.pulse && !punch(g)) shoot(g)
     }
   }
   const oldX = p.x
@@ -531,9 +568,21 @@ function collect(g: World) {
   const p = g.player,
     r = g.run
   g.map.pickups = g.map.pickups.filter((o) => {
-    const d = dist(o.x - p.x, o.y - p.y + 12)
-    if (o.kind === 'heart' && r.hp >= r.max) return true
-    if (o.kind === 'shell' && g.shield) return true
+    if (!canCollect(g, o)) {
+      if (g.pulledPickup === o) g.pulledPickup = undefined
+      return true
+    }
+    let d = dist(o.x - p.x, o.y - p.y + 12)
+    if (g.pulledPickup === o && g.tool?.kind === 'lasso') {
+      if (d > 0) {
+        const fraction = Math.min(1, lasso.speed * dt / d)
+        o.x += (p.x - o.x) * fraction
+        o.y += (p.y - 12 - o.y) * fraction
+        d = dist(o.x - p.x, o.y - p.y + 12)
+      }
+      g.tool.x = o.x
+      g.tool.y = o.y
+    }
     if (d < (has(g, 6) ? 100 : 26)) {
       if (d > 15) {
         o.x += (p.x - o.x) * dt * 14
@@ -577,6 +626,7 @@ function collect(g: World) {
           emit(g, 'gold', o.x, o.y)
         }
         if (r.low && o.id !== undefined) lowRoom(r).collected.push(o.id)
+        if (g.pulledPickup === o) g.pulledPickup = undefined
         return false
       }
     }
@@ -659,6 +709,10 @@ function enemies(g: World) {
     if (e.hp <= 0 || e.x < g.cam - 65 || e.x > g.cam + 512) continue
     e.touch -= dt
     e.flash -= dt
+    if (e.stun && e.stun > 0) {
+      e.stun -= dt
+      continue
+    }
     const tide = e.kind === 'siren' || e.kind === 'prism' || e.kind === 'skater'
     const profile = lowEnemyProfile(e.kind)
     // Hold the firing position until the telegraphed paths have been launched.
@@ -856,12 +910,18 @@ export function tick(g: World, input: Input) {
   }
   g.chainTime -= dt
   g.fury -= dt
+  if (g.tool && (g.tool.life -= dt) <= 0) {
+    g.tool = undefined
+    g.pulledPickup = undefined
+  }
   if (g.chainTime <= 0) g.chain = 0
   movement(g, input)
-  if (g.end || g.passage) return
-  collect(g)
-  enemies(g)
-  if (!g.end) projectiles(g)
+  if (g.passage || (g.end && g.tool?.kind !== 'whip')) return
+  if (!g.end) {
+    collect(g)
+    enemies(g)
+    if (!g.end) projectiles(g)
+  }
   if (
     !g.end &&
     !g.boss &&

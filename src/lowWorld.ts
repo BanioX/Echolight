@@ -53,7 +53,7 @@ export function lowTerrain(stage: number, seed: number): Terrain {
     shelf(606, 97, 54)
     shelf(684, 68, 62)
     enemy(1100, 80, 'pod', true)
-    t.pickups.push({ x: 1086, y: 74, kind: 'heart' }, { x: 715, y: 50, kind: 'gem' })
+    t.pickups.push({ x: 1086, y: 74, kind: 'heart' }, { x: 715, y: 50, kind: 'gem' }, { x: 210, y: 104, kind: 'shell' })
   } else if (stage === 14) {
     t.width = 1500
     shelf(112, 190, 104)
@@ -80,7 +80,7 @@ export function lowTerrain(stage: number, seed: number): Terrain {
     shelf(1340, 126, 52)
     enemy(1270, 108, 'chime', true)
     t.enemies.push({ x: 470, y: 87, kind: 'eel' }, { x: 866, y: 103, kind: 'chime' })
-    t.pickups.push({ x: 1050, y: 136, kind: 'heart' })
+    t.pickups.push({ x: 1050, y: 136, kind: 'heart' }, { x: 760, y: 130, kind: 'gem' })
   } else if (stage === 16) {
     t.width = 1600
     shelf(96, 184, 100)
@@ -147,7 +147,7 @@ export function lowTerrain(stage: number, seed: number): Terrain {
 }
 
 // Door coordinates are foot points. 'needs' refers to an already visited
-// room; arrival at 13, 14 and 15 grants pulse, air jump and dash respectively.
+// room. The air core in room 14 must be collected to unlock the air jump.
 export function doors(stage: number): Door[] {
   const door = (x: number, y: number, to: number, extra: Partial<Door> = {}): Door => ({ x, y, to, ...extra })
   switch (stage) {

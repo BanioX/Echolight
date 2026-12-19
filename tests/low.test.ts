@@ -90,7 +90,7 @@ describe('Low Signal', () => {
     expect(g.enemies).toEqual([])
     expect(offers(g.run)).toEqual([])
     expect(isTide(g.run)).toBe(false)
-    expect(lowAbilities(g.run)).toEqual({ pulse: false, air: false, dash: false, whorl: false, seeker: false })
+    expect(lowAbilities(g.run)).toEqual({ pulse: false, air: false, dash: false, whorl: false, seeker: false, lasso: false, whip: false })
 
     step(g, { jump: true, held: true, fire: true, dash: true, swap: true })
     for (let i = 0; i < 36; i++) step(g, { held: true, fire: true })
@@ -162,6 +162,10 @@ describe('Low Signal', () => {
     expect(g.shots[0]).toMatchObject({ gun: 5, hostile: false, echo: true })
     expect(g.run.hp).toBe(g.run.max)
     changeWeapon(g)
+    expect(g.run.weapon).toBe(7)
+    changeWeapon(g)
+    expect(g.run.weapon).toBe(8)
+    changeWeapon(g)
     expect(g.run.weapon).toBe(0)
 
     g.run.visited.push(17)
@@ -182,12 +186,15 @@ describe('Low Signal', () => {
     let g = startLow(seed)
     walk(g, 940, 198, { jump: true })
     g = exit(g, 13)
+    expect(lowAbilities(g.run)).toMatchObject({ lasso: true, whip: false })
+    expect(g.run.weapon).toBe(0)
 
     walk(g, 1175, 222)
     fight(g, () => !g.enemies.some((e) => e.elite))
     const towerKills = g.run.kills
     walk(g, 1360, 222)
     g = exit(g, 14)
+    expect(lowAbilities(g.run).whip).toBe(true)
     expect(lowAbilities(g.run).air).toBe(false)
 
     walk(g, 1060, 222)
@@ -221,7 +228,10 @@ describe('Low Signal', () => {
     g = exit(g, 19)
     expect(g.enemies).toHaveLength(1)
     expect(g.enemies[0]).toMatchObject({ kind: 'clapper', boss: true })
-    step(g, { swap: true })
+    for (const weapon of [7, 8, 0]) {
+      step(g, { swap: true })
+      expect(g.run.weapon).toBe(weapon)
+    }
     walk(g, 110, 222)
     fight(g, () => g.end === 'clear')
     expect(g.run.low?.complete).toBe(true)

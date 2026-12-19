@@ -14,7 +14,14 @@ export function lowAbilities(run: Run) {
     dash: visited.includes(15),
     whorl: visited.includes(16),
     seeker: visited.includes(17),
+    lasso: visited.includes(13),
+    whip: visited.includes(14),
   }
+}
+
+export function allowedLowWeapons(run: Run) {
+  const { whorl, seeker, lasso, whip } = lowAbilities(run)
+  return [0, ...(whorl ? [5] : []), ...(seeker ? [6] : []), ...(lasso ? [7] : []), ...(whip ? [8] : [])]
 }
 
 export function lowRoom(run: Run) {
@@ -82,8 +89,10 @@ export function travelLow(g: World): World {
   }
 
   const entered = enterLow(run)
-  if (first && [13, 15, 16, 17].includes(door.to))
-    entered.events.push({ sound: 'upgrade', x: entered.player.x, y: entered.player.y - 14, dx: 0, dy: 0 })
+  if (first && [13, 14, 15, 16, 17].includes(door.to)) {
+    const dx = door.to === 13 ? 7 : door.to === 14 ? 8 : 0
+    entered.events.push({ sound: 'upgrade', x: entered.player.x, y: entered.player.y - 14, dx, dy: 0 })
+  }
   return entered
 }
 
