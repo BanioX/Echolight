@@ -1,23 +1,26 @@
 {
   "name": "echolight",
   "private": true,
-  "version": "2.2.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node build-pwa.cjs",
     "test": "vitest run",
     "preview": "vite preview",
     "check:ui": "python tests/browser.py",
-    "build:pwa": "npm run build && node build-pwa.cjs",
+    "build:pwa": "npm run build",
     "check:offline": "node tests/offline.mjs",
-    "harness": "npm run build:pwa && npm test && npm run check:offline && npm run check:ui",
+    "check:worker": "wrangler deploy --dry-run",
+    "check:https": "node tests/https.mjs",
+    "harness": "npm run build && npm test && npm run check:offline && npm run check:ui",
     "balance": "node tests/balance.mjs"
   },
   "devDependencies": {
     "typescript": "~5.8.3",
     "vite": "^6.4.1",
     "vite-plugin-singlefile": "^2.3.0",
-    "vitest": "^3.2.6"
+    "vitest": "^3.2.6",
+    "wrangler": "4.160.0"
   }
 }

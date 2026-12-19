@@ -1,22 +1,47 @@
 const label = document.getElementById('offline')
-function status(text) {
-  label.textContent = text
+const labels = {
+  loading: ['Offline laden …', 'Preparing offline play …'],
+  pending: ['Offline-Modus ausstehend', 'Offline mode pending'],
+  ready: ['Offline bereit', 'Offline ready'],
+  unavailable: ['Nur online', 'Online only'],
+}
+let current = 'loading'
+function status(next = current) {
+  current = next
+  label.textContent = labels[current][document.documentElement.lang.startsWith('en') ? 1 : 0]
+}
+new MutationObserver(() => status()).observe(document.documentElement, { attributeFilter: ['lang'] })
+status()
+
+let checkId = 0
+function check(worker) {
+  if (!worker) return
+  const id = ++checkId
+  const connection = new MessageChannel()
+  const timer = setTimeout(() => {
+    connection.port1.close()
+    if (id === checkId) status('pending')
+  }, 5000)
+  connection.port1.onmessage = (event) => {
+    clearTimeout(timer)
+    connection.port1.close()
+    if (id === checkId) status(event.data === 'ready' ? 'ready' : 'unavailable')
+  }
+  worker.postMessage('check', [connection.port2])
 }
 async function prepare() {
-  if (!('serviceWorker' in navigator)) return status('Nur online')
+  if (!('serviceWorker' in navigator)) return status('unavailable')
+  const workers = navigator.serviceWorker
+  const timer = setTimeout(() => status('pending'), 15000)
+  workers.addEventListener('controllerchange', () => check(workers.controller))
   try {
-    await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-    const timer = setTimeout(() => status('Offline-Modus ausstehend'), 15000)
-    const ready = await navigator.serviceWorker.ready
-    clearTimeout(timer)
-    const connection = new MessageChannel()
-    connection.port1.onmessage = (event) => {
-      status(event.data === 'ready' ? 'Offline bereit' : 'Nur online')
-      connection.port1.close()
-    }
-    ready.active.postMessage('check', [connection.port2])
+    await workers.register('./sw.js', { updateViaCache: 'none' })
+    const ready = await workers.ready
+    check(workers.controller || ready.active)
   } catch {
-    status('Nur online')
+    status('unavailable')
+  } finally {
+    clearTimeout(timer)
   }
 }
 prepare()
