@@ -279,6 +279,45 @@ function shoot(g: World) {
   p.cool = arm.cool / (has(g, 4) ? 1.35 : 1) / (g.fury > 0 ? 1.6 : 1)
   p.fired = 0.095
 }
+function punch(g: World) {
+  const p = g.player
+  const target = nearest(g, p.x, p.y - 12, 30)
+  if (!target || target.boss) return false
+  p.face = Math.sign(target.x - p.x) || p.face
+  p.cool = 0.26
+  p.fired = 0.12
+  target.touch = Math.max(target.touch, 0.28)
+  target.vx = p.face * 160
+  target.charge = 0
+  target.cool = Math.max(target.cool, 0.48)
+  emit(g, 'impact', target.x, target.y, p.face)
+  emit(g, 'echo', target.x, target.y, 17)
+  damage(g, target, 4 * force(g))
+  return true
+}
+function bounce(g: World, oldY: number, extraJumps: number) {
+  const p = g.player
+  let crown = p.y
+  let target: Enemy | undefined
+  for (const e of g.enemies) {
+    if (e.hp <= 0 || e.boss || e.touch > 0 || Math.abs(e.x - p.x) >= (e.elite ? 15 : 11)) continue
+    const top = e.y - (e.elite ? 14 : 10)
+    if (oldY <= top && top <= crown) {
+      crown = top
+      target = e
+    }
+  }
+  if (!target) return
+  p.y = crown
+  p.vy = -280
+  p.air = extraJumps
+  p.coyote = 0
+  p.buffer = 0
+  target.touch = 0.32
+  emit(g, 'impact', p.x, crown)
+  emit(g, 'echo', p.x, crown, 21)
+  damage(g, target, 3 * force(g))
+}
 export function changeWeapon(g: World) {
   const r = g.run
   const available = [0]
@@ -388,7 +427,10 @@ function movement(g: World, k: Input) {
     if (p.vy < -193 && !k.held) p.vy = -193
     if (p.kick <= 0) p.vx = approach(clamp(p.vx, -158, 158), k.axis * 144, (p.ground >= 0 ? 1770 : 1250) * dt)
     p.vy = p.diving ? 490 : Math.min(385, p.vy + 860 * dt)
-    if ((!low || low.pulse) && k.fire && p.cool <= 0) shoot(g)
+    if (k.fire && p.cool <= 0) {
+      if (!low) shoot(g)
+      else if (low.pulse && !punch(g)) shoot(g)
+    }
   }
   const oldX = p.x
   p.x = clamp(p.x + p.vx * dt, 9, g.map.width - 9)
@@ -459,6 +501,7 @@ function movement(g: World, k: Input) {
       }
     }
   }
+  if (low && !dashing && !wasGrounded && p.vy > 0) bounce(g, oldY, extraJumps)
   if (p.diving && p.ground >= 0) {
     p.diving = false
     p.ready = 0
@@ -623,7 +666,10 @@ function enemies(g: World) {
     const dx = p.x - e.x,
       dy = p.y - 12 - e.y
     e.face = dx < 0 ? -1 : 1
-    if (profile) {
+    if (g.run.low && !e.boss && Math.abs(e.vx) > 10) {
+      e.x = clamp(e.x + e.vx * dt, 16, g.map.width - 16)
+      e.vx *= 0.90
+    } else if (profile) {
       const spot = lowEnemyPosition(e, g.map.width)
       if (spot) {
         e.x = spot.x
